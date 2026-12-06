@@ -9,7 +9,7 @@ The page at `/` is the owner's list of every post. Today it is a form (Title, Cr
 
 ## Goals
 
-- Heading "Posts" (the page `h1`) and a white "New post" button.
+- Heading "Posts" (the page's only `h1`; the "Blog Studio" heading of `app/page.tsx` goes) and a white "New post" button.
 - New post adds a first table row with a "Title" input (focused, at most 200 characters). Enter creates the post and opens it; Escape and a "Cancel" button remove the row; "Create post" does the same as Enter and is off while the title is blank. A failed create keeps the row and shows the error strip.
 - Filter: "All n", "Drafts n", "Published n" (counts of the whole list, `aria-pressed` on the active one) and a "Filter by title" field that matches while typing, ignoring case and surrounding spaces. A post with no title matches "(untitled)".
 - Table columns: Title (a link to the editor, with `/slug` or "No slug yet" under it), Status (grey ring "Draft"; green dot "Published" and "version n"), Last edited, actions. A post that was published and then unpublished is a Draft.

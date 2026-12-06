@@ -8,7 +8,7 @@
 
 - Ships one PR: the `/` page becomes "Posts": a table (title with slug, status badge, readable edit time, Delete and Unpublish), a status and title filter, a New post row, empty states, and one delete question chosen up front.
 - Needs one API field: `GET /posts` items gain `everPublished` (one extra listing of the published container, not one read per post). Additive; the read API contract is untouched.
-- New files: `lib/posts-view.ts`, `components/PostsFilter.tsx`, `components/PostsTable.tsx` and a test file each. Changed: `Posts.tsx`, `Posts.test.tsx`, `studio-api.ts`, `live-status.ts` and its test, `e2e/studio.spec.ts`, `backend/studio_api/posts.py`, `routes.py`, two backend test files, `AGENTS.md`. 17 files, about 900 changed lines, under the PR limits.
+- New files: `lib/posts-view.ts`, `components/PostsFilter.tsx`, `components/PostsTable.tsx` and a test file each. Changed: `Posts.tsx`, `Posts.test.tsx`, `studio-api.ts`, `live-status.ts` and its test, `app/page.tsx` and its test (the page's own `h1` goes: `Posts` brings the heading), `e2e/studio.spec.ts`, `backend/studio_api/posts.py`, `routes.py`, two backend test files, `AGENTS.md`. 19 files, about 900 changed lines, under the PR limits.
 - Tests first: backend and browser tests are written and run red before any frontend code; each unit gets its test red before its code. Each task ends with a mutation check (break the code on purpose, see the test fail, restore).
 - Behaviour change worth a look: Delete asks one question (the post question for a post that is or was published; before, a post published earlier got two). Unpublish moves into the list.
 - No new dependency, no workflow change, no new Azure resource, no font or `url()`. Cost: none. Feature-class PR: the owner gets the local-run-or-merge choice.
@@ -63,6 +63,7 @@ flowchart TB
 | `frontend/components/PostsTable.tsx`, `.test.tsx` | new |
 | `frontend/components/Posts.tsx`, `Posts.test.tsx` | rewritten |
 | `frontend/lib/live-status.ts`, `live-status.test.ts` | `postStatus` removed |
+| `frontend/app/page.tsx`, `page.test.tsx` | the `Blog Studio` `h1` removed (the page has one `h1`, "Posts") |
 | `AGENTS.md` | the list item fields and the delete sentence |
 
 ## Task 1: the list says whether a post was ever published (backend)
@@ -163,12 +164,12 @@ test("New post adds a title row that creates the post and opens it; Escape close
   const title = unique("First post");
   await page.goto("/");
   await page.getByRole("button", { name: "New post" }).click();
-  await expect(page.getByLabel("Title")).toBeFocused();
+  await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Title")).toHaveCount(0);
+  await expect(page.getByLabel("Title", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "New post" }).click();
-  await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Title").press("Enter");
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.getByLabel("Title", { exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/posts\/[A-Za-z0-9_-]+$/);
 ```
 
@@ -185,7 +186,7 @@ test("New post adds a title row that creates the post and opens it; Escape close
   expect((await request.get(`${API_ORIGIN}/posts/${once.postId}`)).status()).toBe(404);
 ```
 
-- [ ] **Step 4: replace** `the list shows draft and published pills and the white primary button` by these six tests (all inside the same file, after the Delete test):
+- [ ] **Step 4: replace** `the list shows draft and published pills and the white primary button` by these five tests (all inside the same file, after the Delete test):
 
 ```ts
 test("the list shows each post's status as a badge and a readable edit time, and filters by status and title", async ({ page, request }) => {
@@ -1298,6 +1299,38 @@ export function Posts({ api }: { api?: StudioApi }) {
 ```
 
 - [ ] **Step 4: remove `postStatus`.** In `frontend/lib/live-status.ts` delete the `ListItem` import and `postStatus` (the file keeps `publishedNotice` and `unpublishedNotice`). In `frontend/lib/live-status.test.ts` delete the two `postStatus` tests and drop it from the import, leaving `import { publishedNotice, unpublishedNotice } from "./live-status";`. (The page no longer uses it; its two tests only covered the old list, so they go with it.)
+- [ ] **Step 4b: one page heading.** `frontend/app/page.tsx` renders `<h1>Blog Studio</h1>` above `<Posts />`, which would leave two `h1`s. Make it:
+
+```tsx
+import { Posts } from "../components/Posts";
+
+export default function Home() {
+  return (
+    <main>
+      <Posts />
+    </main>
+  );
+}
+```
+
+and replace `frontend/app/page.test.tsx` with:
+
+```tsx
+import { render, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+
+import Home from "./page";
+
+vi.mock("../components/Posts", () => ({ Posts: () => <p>posts</p> }));
+
+test("home page shows the post list", () => {
+  render(<Home />);
+  expect(screen.getByText("posts")).toBeDefined();
+});
+```
+
+The browser test of Task 2 (heading "Posts", level 1) pins the single heading in the real page.
+
 - [ ] **Step 5: green.** `npx vitest run components/Posts.test.tsx` (19 tests), then `npm test` (full unit run: 369 tests at the prototype), `npm run lint`.
 - [ ] **Step 6: mutation checks.** (a) In `startDelete` use `post.published` only: the "published once" test fails. (b) Delete `change(post.postId, { everPublished: true })` in the 409 branch: the 409 test fails at its second question. (c) Remove `setNotice(null)` from `begin`: the strip test fails. (d) In `confirmDelete` treat a 404 like any error: the 404 test fails. Restore each.
 - [ ] **Step 7: commit.** `git add frontend/components frontend/lib && git commit -m "Posts page: table, filter, new-post row and the delete and unpublish questions"`.
@@ -1307,7 +1340,7 @@ export function Posts({ api }: { api?: StudioApi }) {
 - [ ] **Step 1: full frontend gate.** `cd frontend && npm run lint && npm run build && npx tsc --noEmit && npm test`. Expected: all pass (no type error: every `ListItem` literal in tests carries `everPublished`).
 - [ ] **Step 2: browser tests green.** `npm run e2e`. Expected: 27 passed (19 existing, the 8 from Task 2 now green).
 - [ ] **Step 3: mutation checks on the browser tests.** (a) Remove `max-[759px]:grid` from the data row in `PostsTable.tsx`: the phone test fails. (b) Remove `m-0` from the two row buttons: the wide test fails on the 8px gap. Restore, re-run `npm run e2e`.
-- [ ] **Step 4: docs.** In `AGENTS.md` edit the Gotchas bullet that starts "Studio routes": after "list items carry `published`, `version`, `publishedAt` (first publish) and `versionPublishedAt` (when the current version went live)" insert ", `everPublished` (a `meta.json` exists for it in the published container; one listing per list call)". In the bullet that starts "Shared studio components" replace the last sentence ("The posts list asks before a delete in `Dialog`s: ... opens the post dialog.") by: "The posts list (`Posts`, `PostsTable`, `PostsFilter`, helpers in `lib/posts-view.ts`) asks before Delete and Unpublish in `Dialog`s: a post that is published now or was ever published (`everPublished`) gets the post dialog once and is deleted with `confirm=published`; any other post gets the draft dialog, and the API's confirmation answer (`isConfirmationRequired`) opens the post dialog and marks the row." Edit `docs/specs/2026-12-06-all-posts-page.md` and this plan headers to `Status: done (PR #n)` in the same commit once the PR number is known (a follow-up commit on the PR).
+- [ ] **Step 4: docs.** In `AGENTS.md` edit the Gotchas bullet that starts "Studio routes": replace "`publishedAt` (first publish) and `versionPublishedAt` (when the current version went live), all from `index.json` read once per call" by "`publishedAt` (first publish), `versionPublishedAt` (when the current version went live) and `everPublished` (a `meta.json` exists for it in the published container; one listing per list call), all from `index.json` read once per call (`everPublished` also from the listing)". In the bullet that starts "Shared studio components" replace the last sentence ("The posts list asks before a delete in `Dialog`s: ... opens the post dialog.") by: "The posts list (`Posts`, `PostsTable`, `PostsFilter`, helpers in `lib/posts-view.ts`) asks before Delete and Unpublish in `Dialog`s: a post that is published now or was ever published (`everPublished`) gets the post dialog once and is deleted with `confirm=published`; any other post gets the draft dialog, and the API's confirmation answer (`isConfirmationRequired`) opens the post dialog and marks the row." Edit `docs/specs/2026-12-06-all-posts-page.md` and this plan headers to `Status: done (PR #n)` in the same commit once the PR number is known (a follow-up commit on the PR).
 - [ ] **Step 5: comment cleanup, separate commit.** In every edited file (`posts.py`, `routes.py`, `studio-api.ts`, `live-status.ts`, `studio.spec.ts`, the test files) delete comments that restate the code or narrate a change; keep the two-line `meta.json` comment in `posts.py`. Run `scripts/rules/run.sh` and read the `comment-count` table: no file may grow. `git commit -m "Cut comments that restate the code"`.
 - [ ] **Step 6: CI gate.** `./scripts/ci-local.sh`. Expected: all checks pass.
 - [ ] **Step 7: audit and draft PR.** Run `auditing-branch-changes`, put its result in the hand-over, `gh pr create --draft`, wait for the draft's own CI, then `gh pr ready`, watch CI, security and the review verdict.
