@@ -16,13 +16,13 @@ dependencies = [
 package-mode = false
 
 [tool.poetry.group.studio.dependencies]
-markdown-it-py = "4.2.0"
-mdit-py-plugins = "0.6.1"
+markdown-it-py = "4.3.0"
+mdit-py-plugins = "0.7.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "9.2.0"
-httpx2 = ">=2.0.0,<3.0.0"
-ruff = "0.17.4"
+httpx2 = ">=2.16.2,<3.0.0"
+ruff = "0.17.5"
 pyright = "1.1.414"
 jsonschema = "4.26.0"
 
