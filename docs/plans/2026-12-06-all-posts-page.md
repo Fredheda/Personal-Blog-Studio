@@ -8,7 +8,7 @@
 
 - Ships one PR: the `/` page becomes "Posts": a table (title with slug, status badge, readable edit time, Delete and Unpublish), a status and title filter, a New post row, empty states, and one delete question chosen up front.
 - Needs one API field: `GET /posts` items gain `everPublished` (one extra listing of the published container, not one read per post). Additive; the read API contract is untouched.
-- New files: `lib/posts-view.ts`, `components/PostsFilter.tsx`, `components/PostsTable.tsx` and a test file each. Changed: `Posts.tsx`, `Posts.test.tsx`, `studio-api.ts`, `live-status.ts` and its test, `app/page.tsx` and its test (the page's own `h1` goes: `Posts` brings the heading), `e2e/studio.spec.ts`, `backend/studio_api/posts.py`, `routes.py`, two backend test files, `AGENTS.md`. 19 files, about 900 changed lines, under the PR limits.
+- New files: `lib/posts-view.ts`, `components/PostsFilter.tsx`, `components/PostsTable.tsx` and a test file each. Changed: `Posts.tsx`, `Posts.test.tsx`, `studio-api.ts`, `live-status.ts` and its test, `app/page.tsx` and its test (the page's own `h1` goes: `Posts` brings the heading), `app/globals.css` (the list rules `.posts`, `.posts li` and `.muted` lose their last users), `e2e/studio.spec.ts`, `backend/studio_api/posts.py`, `routes.py`, two backend test files, `AGENTS.md`. 20 files, about 900 changed lines, under the PR limits.
 - Tests first: backend and browser tests are written and run red before any frontend code; each unit gets its test red before its code. Each task ends with a mutation check (break the code on purpose, see the test fail, restore).
 - Behaviour change worth a look: Delete asks one question (the post question for a post that is or was published; before, a post published earlier got two). Unpublish moves into the list.
 - No new dependency, no workflow change, no new Azure resource, no font or `url()`. Cost: none. Feature-class PR: the owner gets the local-run-or-merge choice.
@@ -16,7 +16,7 @@
 
 ## Cost estimate
 
-None. No paid API and no new Azure resource. One extra blob listing per list request on the existing storage account (a listing of the published container under `posts/`); at the studio's use (a few list loads a day) it is not measurable.
+None. No paid API and no new Azure resource. One extra blob listing per list request on the existing storage account (a listing of the published container under `posts/`). The listing grows with the number of published versions (it names every version's blobs); at the studio's use (a few list loads a day, a few dozen posts) it is a few hundred names and not measurable.
 
 ## Architecture
 
@@ -157,7 +157,7 @@ async function boxOf(locator: Locator) {
 }
 ```
 
-- [ ] **Step 1: replace the first test** (`creating a post opens its editor and the API holds the title`) by this one, keeping the rest of its body (the assertions after the id line stay as they are):
+- [ ] **Step 1: replace the first test's header** (lines 58 to 63 of today's `studio.spec.ts`: from `test("creating a post opens its editor and the API holds the title"` through the `toHaveURL` line) by the block below. Lines 64 to 67 stay: the `toHaveValue(title)` assertion, the `id` line, the `stored(...)` assertion and the closing `});`.
 
 ```ts
 test("New post adds a title row that creates the post and opens it; Escape closes the row", async ({ page, request }) => {
@@ -243,12 +243,14 @@ test("on a wide screen the title, status, date and actions sit apart, with room 
   const r = row(page, title);
   const link = await boxOf(r.getByRole("link", { name: title }));
   const status = await boxOf(r.getByText("Published", { exact: true }));
+  const version = await boxOf(r.getByText("version 1"));
   const edited = await boxOf(r.locator("time"));
   const unpublish = await boxOf(r.getByRole("button", { name: `Unpublish ${title}` }));
   const remove = await boxOf(r.getByRole("button", { name: `Delete ${title}` }));
   const right = (box: { x: number; width: number }) => box.x + box.width;
   expect(right(link)).toBeLessThanOrEqual(status.x);
-  expect(right(status)).toBeLessThanOrEqual(edited.x);
+  expect(version.y).toBeLessThan(status.y + status.height);
+  expect(right(version)).toBeLessThanOrEqual(edited.x);
   expect(right(edited)).toBeLessThanOrEqual(unpublish.x);
   expect(remove.x - right(unpublish)).toBeGreaterThanOrEqual(8);
   expect(right(remove)).toBeLessThanOrEqual(1280);
@@ -642,7 +644,7 @@ test("a click on the row opens the post, but a click on its link or a button doe
 });
 
 function creating(overrides: Partial<NewPost> = {}): NewPost {
-  return { title: "", onTitle: vi.fn(), onCreate: vi.fn(), onCancel: vi.fn(), ...overrides };
+  return { title: "", busy: false, onTitle: vi.fn(), onCreate: vi.fn(), onCancel: vi.fn(), ...overrides };
 }
 
 test("the new-post row puts the focus in its Title input and creates on Enter or Create post", () => {
@@ -686,6 +688,7 @@ import { Pill } from "./Pill";
 
 export type NewPost = {
   title: string;
+  busy: boolean;
   onTitle: (value: string) => void;
   onCreate: () => void;
   onCancel: () => void;
@@ -717,10 +720,10 @@ export function PostsTable({ items, now, busyId, creating, onOpen, onUnpublish, 
           <th role="columnheader" className={HEAD}>
             Title
           </th>
-          <th role="columnheader" className={`w-40 ${HEAD}`}>
+          <th role="columnheader" className={`w-48 ${HEAD}`}>
             Status
           </th>
-          <th role="columnheader" className={`w-40 ${HEAD}`}>
+          <th role="columnheader" className={`w-36 ${HEAD}`}>
             Last edited
           </th>
           <th role="columnheader" className={`w-52 ${HEAD}`}>
@@ -748,7 +751,7 @@ export function PostsTable({ items, now, busyId, creating, onOpen, onUnpublish, 
             </td>
             <td role="cell" className="px-3 py-3 align-top max-[759px]:p-0">
               <div className="flex justify-end gap-2 max-[759px]:justify-start">
-                <Button variant="primary" className="m-0" disabled={creating.title.trim() === ""} onClick={creating.onCreate}>
+                <Button variant="primary" className="m-0" disabled={creating.title.trim() === "" || creating.busy} onClick={creating.onCreate}>
                   Create post
                 </Button>
                 <Button className="m-0" onClick={creating.onCancel}>
@@ -774,7 +777,7 @@ export function PostsTable({ items, now, busyId, creating, onOpen, onUnpublish, 
                 </Link>
                 <span className="block text-[12.5px] text-muted">{post.slug ? `/${post.slug}` : "No slug yet"}</span>
               </td>
-              <td role="cell" className="px-3 py-3 align-top max-[759px]:p-0">
+              <td role="cell" className="whitespace-nowrap px-3 py-3 align-top max-[759px]:p-0">
                 <Pill tone={post.published ? "published" : "draft"}>{post.published ? "Published" : "Draft"}</Pill>
                 {post.published && <span className="ml-2 text-[12.5px] text-muted">version {post.version}</span>}
               </td>
@@ -804,14 +807,14 @@ export function PostsTable({ items, now, busyId, creating, onOpen, onUnpublish, 
 }
 ```
 
-- [ ] **Step 4: green** (6 tests). **Step 5: mutation:** remove the `closest("a, button, input")` guard: the fourth test fails; drop `disabled={busy}` on Delete: the third fails; restore. **Step 6: commit** `git add frontend/components/PostsTable* && git commit -m "Posts table: rows, status, edit time, actions and the new-post row"`.
+- [ ] **Step 4: green** (6 tests). **Step 5: mutation:** remove the `closest("a, button, input")` guard: the fourth test fails; drop `disabled={busy}` on Delete: the third fails; drop `|| creating.busy` from Create post: the busy test of Task 6 (run later) fails; restore. (The width fix is pinned by the browser test of Task 2: with `w-40` on Status, "version 1" wraps under the badge at 1280px and the wide-screen test fails; the plan's `w-48 whitespace-nowrap` keeps them on one line.) **Step 6: commit** `git add frontend/components/PostsTable* && git commit -m "Posts table: rows, status, edit time, actions and the new-post row"`.
 
 ## Task 6: the Posts page
 
 - [ ] **Step 1: failing test.** Replace `frontend/components/Posts.test.tsx` with:
 
 ```tsx
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ApiError } from "../lib/problem";
@@ -884,7 +887,6 @@ const confirmation = new ApiError(409, {
 });
 
 const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
-const rowOf = async (name: string) => within(await screen.findByRole("row", { name: new RegExp(name) }));
 
 test("lists the posts under the heading Posts, each with a link to its editor", async () => {
   render(<Posts api={fakeApi({ listPosts: async () => [draft, { ...draft, postId: "01DDDDDDDDDDDDDDDDDDDDDDDD", title: "", slug: "" }] })} />);
@@ -892,12 +894,6 @@ test("lists the posts under the heading Posts, each with a link to its editor", 
   const first = await screen.findByRole("link", { name: "First" });
   expect(first.getAttribute("href")).toBe("/posts/01AAAAAAAAAAAAAAAAAAAAAAAA");
   expect(screen.getByRole("link", { name: "(untitled)" })).toBeTruthy();
-});
-
-test("a click on a row opens the post", async () => {
-  render(<Posts api={fakeApi({ listPosts: async () => [draft] })} />);
-  fireEvent.click((await rowOf("First")).getByText(/^Today/));
-  expect(push).toHaveBeenCalledWith(`/posts/${ID}`);
 });
 
 test("an empty studio says so and offers one New post button", async () => {
@@ -931,6 +927,18 @@ test("a create that gets no answer says the session may have expired and keeps t
   fireEvent.click(screen.getByRole("button", { name: "Create post" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
   expect(screen.getByLabelText("Title")).toBeTruthy();
+});
+
+test("while the create runs, a second Enter and the Create post button send nothing", async () => {
+  const createPost = vi.fn(() => new Promise<never>(() => {}));
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], createPost })} />);
+  await press("New post");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "T" } });
+  fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Enter" });
+  fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Enter" });
+  expect((screen.getByRole("button", { name: "Create post" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Create post" }));
+  expect(createPost).toHaveBeenCalledTimes(1);
 });
 
 test("a failed list shows the session message, not an empty studio", async () => {
@@ -1143,6 +1151,7 @@ export function Posts({ api }: { api?: StudioApi }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [text, setText] = useState("");
 
@@ -1161,13 +1170,15 @@ export function Posts({ api }: { api?: StudioApi }) {
   }
 
   async function create() {
-    if (creating === null) return;
+    if (creating === null || saving) return;
     begin();
+    setSaving(true);
     try {
       const draft = await client.createPost(creating.trim());
       router.push(`/posts/${draft.postId}`);
     } catch (e) {
       setError(asApiError(e));
+      setSaving(false);
     }
   }
 
@@ -1259,6 +1270,7 @@ export function Posts({ api }: { api?: StudioApi }) {
               ? null
               : {
                   title: creating,
+                  busy: saving,
                   onTitle: setCreating,
                   onCreate: () => void create(),
                   onCancel: () => setCreating(null),
@@ -1331,23 +1343,44 @@ test("home page shows the post list", () => {
 
 The browser test of Task 2 (heading "Posts", level 1) pins the single heading in the real page.
 
+- [ ] **Step 4c: dead CSS.** The old list was the last user of `.posts`, `.posts li` and `.muted`. In `frontend/app/globals.css` (inside `@layer components`) replace these three lines:
+
+```css
+  .posts { list-style: none; padding: 0; }
+  .posts li { margin: 0.5rem 0; }
+  .muted, .status { color: var(--color-muted); }
+```
+
+by the one line below (`.status` stays: `PostEditor.tsx` uses it), then confirm nothing else uses the removed classes: `grep -rnE 'className="[^"]*\b(muted|posts)\b' frontend/components frontend/app` prints nothing (`text-muted` is a utility class, not the removed `.muted`).
+
+```css
+  .status { color: var(--color-muted); }
+```
+
 - [ ] **Step 5: green.** `npx vitest run components/Posts.test.tsx` (19 tests), then `npm test` (full unit run: 369 tests at the prototype), `npm run lint`.
-- [ ] **Step 6: mutation checks.** (a) In `startDelete` use `post.published` only: the "published once" test fails. (b) Delete `change(post.postId, { everPublished: true })` in the 409 branch: the 409 test fails at its second question. (c) Remove `setNotice(null)` from `begin`: the strip test fails. (d) In `confirmDelete` treat a 404 like any error: the 404 test fails. Restore each.
-- [ ] **Step 7: commit.** `git add frontend/components frontend/lib && git commit -m "Posts page: table, filter, new-post row and the delete and unpublish questions"`.
+- [ ] **Step 6: mutation checks.** (a) In `startDelete` use `post.published` only: the "published once" test fails. (b) Delete `change(post.postId, { everPublished: true })` in the 409 branch: the 409 test fails at its second question. (c) Remove `setNotice(null)` from `begin`: the strip test fails. (d) In `confirmDelete` treat a 404 like any error: the 404 test fails. (e) Drop `|| saving` from the guard in `create`: the busy test fails (two `createPost` calls). Restore each.
+- [ ] **Step 7: commit.** `git add frontend/components frontend/lib frontend/app && git commit -m "Posts page: table, filter, new-post row and the delete and unpublish questions"` (`frontend/app` carries `page.tsx`, `page.test.tsx` and `globals.css`).
 
 ## Task 7: green end to end, docs, comment cleanup
 
 - [ ] **Step 1: full frontend gate.** `cd frontend && npm run lint && npm run build && npx tsc --noEmit && npm test`. Expected: all pass (no type error: every `ListItem` literal in tests carries `everPublished`).
 - [ ] **Step 2: browser tests green.** `npm run e2e`. Expected: 27 passed (19 existing, the 8 from Task 2 now green).
 - [ ] **Step 3: mutation checks on the browser tests.** (a) Remove `max-[759px]:grid` from the data row in `PostsTable.tsx`: the phone test fails. (b) Remove `m-0` from the two row buttons: the wide test fails on the 8px gap. Restore, re-run `npm run e2e`.
-- [ ] **Step 4: docs.** In `AGENTS.md` edit the Gotchas bullet that starts "Studio routes": replace "`publishedAt` (first publish) and `versionPublishedAt` (when the current version went live), all from `index.json` read once per call" by "`publishedAt` (first publish), `versionPublishedAt` (when the current version went live) and `everPublished` (a `meta.json` exists for it in the published container; one listing per list call), all from `index.json` read once per call (`everPublished` also from the listing)". In the bullet that starts "Shared studio components" replace the last sentence ("The posts list asks before a delete in `Dialog`s: ... opens the post dialog.") by: "The posts list (`Posts`, `PostsTable`, `PostsFilter`, helpers in `lib/posts-view.ts`) asks before Delete and Unpublish in `Dialog`s: a post that is published now or was ever published (`everPublished`) gets the post dialog once and is deleted with `confirm=published`; any other post gets the draft dialog, and the API's confirmation answer (`isConfirmationRequired`) opens the post dialog and marks the row." Edit `docs/specs/2026-12-06-all-posts-page.md` and this plan headers to `Status: done (PR #n)` in the same commit once the PR number is known (a follow-up commit on the PR).
-- [ ] **Step 5: comment cleanup, separate commit.** In every edited file (`posts.py`, `routes.py`, `studio-api.ts`, `live-status.ts`, `studio.spec.ts`, the test files) delete comments that restate the code or narrate a change; keep the two-line `meta.json` comment in `posts.py`. Run `scripts/rules/run.sh` and read the `comment-count` table: no file may grow. `git commit -m "Cut comments that restate the code"`.
+- [ ] **Step 4: docs.** In `AGENTS.md` edit the Gotchas bullet that starts "Studio routes": replace "`publishedAt` (first publish) and `versionPublishedAt` (when the current version went live), all from `index.json` read once per call" by "`publishedAt` (first publish), `versionPublishedAt` (when the current version went live) and `everPublished` (a `meta.json` exists for it in the published container; one listing per list call), all from `index.json` read once per call (`everPublished` also from the listing)". In the bullet that starts "Shared studio components" replace the last sentence ("The posts list asks before a delete in `Dialog`s: ... opens the post dialog.") by: "The posts list (`Posts`, `PostsTable`, `PostsFilter`, helpers in `lib/posts-view.ts`) asks before Delete and Unpublish in `Dialog`s: a post that is published now or was ever published (`everPublished`) gets the post dialog once and is deleted with `confirm=published`; any other post gets the draft dialog, and the API's confirmation answer (`isConfirmationRequired`) opens the post dialog and marks the row." Edit `docs/specs/2026-12-06-all-posts-page.md` and this plan headers to `Status: done (PR #n)` in the same commit once the PR number is known (a follow-up commit on the PR). Then `git add AGENTS.md docs && git commit -m "Docs: list item field and the posts list dialogs"`.
+- [ ] **Step 5: comment cleanup, separate commit.** The edited files carry these comments that only restate the code; delete exactly them (every other comment in these files states a reason the code cannot show and stays):
+  - `backend/studio_api/posts.py`: the four section dividers `# drafts ----…`, `# revisions ----…`, `# publish ----…`, `# helpers ----…`. The two-line `meta.json` comment stays; it now sits above `_ever_published_ids`.
+  - `backend/tests/test_posts.py`: the trailing comments `# no tags set` (on `pid = ready(svc)`), `# no slug` (on `svc.create("Hi")`), `# nothing happened` (on the `published_version == 1` assertion) and `# still listed` (on the `list_drafts()` assertion).
+  - `backend/tests/test_post_routes.py`: the trailing comment `# was published once` on the delete 409 assertion.
+  - `backend/studio_api/routes.py`, `frontend/lib/studio-api.ts`, `frontend/lib/live-status.ts` and its test, `frontend/app/page.tsx` and its test, `frontend/app/globals.css`, `frontend/e2e/studio.spec.ts`: none (each remaining comment gives a constraint or a reason).
+  - `Posts.tsx`, `PostsTable.tsx`, `PostsFilter.tsx`, `lib/posts-view.ts` and their tests are written without comments.
+
+  Run `scripts/rules/run.sh` and read the `comment-count` table: no file may grow. `git add backend && git commit -m "Cut comments that restate the code"`.
 - [ ] **Step 6: CI gate.** `./scripts/ci-local.sh`. Expected: all checks pass.
 - [ ] **Step 7: audit and draft PR.** Run `auditing-branch-changes`, put its result in the hand-over, `gh pr create --draft`, wait for the draft's own CI, then `gh pr ready`, watch CI, security and the review verdict.
 
 ## Owner gates
 
-- Automated, after the PR is ready: `cd frontend && npm run e2e` runs the seven list flows against the real studio API on Azurite; CI's `frontend-e2e` does the same.
+- Automated, after the PR is ready: `cd frontend && npm run e2e` runs the eight changed or new list tests against the real studio API on Azurite; CI's `frontend-e2e` does the same.
 - Local run (only on the owner's yes for that run; dev containers, `DEPLOYMENT.md` "Complete local run"): open the studio at `127.0.0.1:3000`, check: (1) the page reads "Posts" with counts; (2) "New post", type a title, Enter opens the new post, Escape closes the row; (3) Published, Drafts and the title field narrow the rows; (4) Unpublish on a published row asks, the row turns Draft and a green strip says `/blog/<slug>` stays up for a few seconds; (5) Delete on that draft asks the post question (it was published once), Keep it does nothing; (6) shrink the window under 760px: rows stack, no sideways scroll.
 - After deploy (the owner's yes for that deploy): open `/`, same checks (1) to (4) on a post you can lose.
 
