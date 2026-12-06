@@ -1351,7 +1351,7 @@ The browser test of Task 2 (heading "Posts", level 1) pins the single heading in
   .muted, .status { color: var(--color-muted); }
 ```
 
-by the one line below (`.status` stays: `PostEditor.tsx` uses it), then confirm nothing else uses the removed classes: `grep -rnE 'className="[^"]*\b(muted|posts)\b' frontend/components frontend/app` prints nothing (`text-muted` is a utility class, not the removed `.muted`).
+by the one line below (`.status` stays: `PostEditor.tsx` uses it), then confirm nothing else uses the removed classes: `grep -rnE 'className="([^"]* )?(muted|posts)[ "]' frontend/components frontend/app` prints nothing (on `main` it finds the three lines of the old `Posts.tsx`; the pattern matches the class as a whole word, so the utility `text-muted` does not count).
 
 ```css
   .status { color: var(--color-muted); }
