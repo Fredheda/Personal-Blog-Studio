@@ -1,0 +1,54 @@
+flowchart TB
+  classDef new fill:#c8e6c9,stroke:#2e7d32,color:#000
+  classDef changed fill:#ffe0b2,stroke:#ef6c00,color:#000
+  classDef unchanged fill:#e0e0e0,stroke:#616161,color:#000
+
+  subgraph browser["Browser: the Posts page at /"]
+    page["Posts.tsx<br/>state, requests, dialogs, strips"]:::changed
+    filter["PostsFilter.tsx<br/>All, Drafts, Published, title field"]:::new
+    table["PostsTable.tsx<br/>rows, new-post row, phone stack"]:::new
+    dialog["Dialog.tsx, MessageStrip.tsx, Pill.tsx, Button.tsx"]:::unchanged
+  end
+
+  subgraph lib["frontend/lib"]
+    view["posts-view.ts<br/>countPosts, visiblePosts, editedLabel, editedTitle"]:::new
+    status["live-status.ts<br/>postStatus removed"]:::changed
+    api["studio-api.ts<br/>ListItem.everPublished"]:::changed
+  end
+
+  subgraph webapp["Web app"]
+    proxy["/api/studio proxy"]:::unchanged
+  end
+
+  subgraph backend["Studio API"]
+    list["GET /posts<br/>adds everPublished"]:::changed
+    delete["DELETE, unpublish"]:::unchanged
+    store["published container listing, once"]:::changed
+  end
+
+  subgraph checks["Tests"]
+    unit["posts-view, PostsFilter, PostsTable, Posts unit tests"]:::new
+    e2e["e2e/studio.spec.ts<br/>list flows"]:::changed
+    pytest["test_posts.py, test_post_routes.py"]:::changed
+  end
+
+  page --> filter
+  page --> table
+  page --> dialog
+  page --> view
+  table --> view
+  page -- "unpublishedNotice" --> status
+  page --> api
+  api --> proxy
+  proxy --> list
+  proxy --> delete
+  list --> store
+  unit --> page
+  e2e --> page
+  pytest --> list
+
+  subgraph legend["Legend"]
+    l1["new"]:::new
+    l2["changed"]:::changed
+    l3["unchanged"]:::unchanged
+  end
