@@ -70,7 +70,7 @@ flowchart TB
 
 Worktree from `origin/main` (`git -C Personal-Blog-Studio worktree add ../.worktrees/Personal-Blog-Studio-allposts -b feat/all-posts-page origin/main`), then `cd backend && poetry install`.
 
-- [ ] **Step 1: write the failing tests.** In `backend/tests/test_post_routes.py` add `"everPublished",` to the key set of `test_list_shows_drafts_newest_first` (after `"versionPublishedAt",`) and add after `test_a_published_post_reports_its_status_in_the_draft_and_the_list`:
+- [x] **Step 1: write the failing tests.** In `backend/tests/test_post_routes.py` add `"everPublished",` to the key set of `test_list_shows_drafts_newest_first` (after `"versionPublishedAt",`) and add after `test_a_published_post_reports_its_status_in_the_draft_and_the_list`:
 
 ```python
 def test_the_list_says_whether_a_post_was_ever_published(client: TestClient) -> None:
@@ -123,8 +123,8 @@ def test_the_list_lists_the_published_versions_once() -> None:
     ]
 ```
 
-- [ ] **Step 2: run red.** `cd backend && poetry run pytest tests/test_post_routes.py tests/test_posts.py -q`. Expected: `test_list_shows_drafts_newest_first` and `test_the_list_says_whether_a_post_was_ever_published` fail (missing key), `test_the_list_lists_the_published_versions_once` fails (empty list).
-- [ ] **Step 3: code.** In `backend/studio_api/posts.py`: add `ever_published: bool` as the last field of `DraftSummary`; in `list_drafts` add `ever = self._ever_published_ids("posts/")` after `entries = self._index_entries()` and pass `entry is not None or post_id in ever,` as the last `DraftSummary` argument. Replace `_ever_published` with:
+- [x] **Step 2: run red.** `cd backend && poetry run pytest tests/test_post_routes.py tests/test_posts.py -q`. Expected: `test_list_shows_drafts_newest_first` and `test_the_list_says_whether_a_post_was_ever_published` fail (missing key), `test_the_list_lists_the_published_versions_once` fails (empty list).
+- [x] **Step 3: code.** In `backend/studio_api/posts.py`: add `ever_published: bool` as the last field of `DraftSummary`; in `list_drafts` add `ever = self._ever_published_ids("posts/")` after `entries = self._index_entries()` and pass `entry is not None or post_id in ever,` as the last `DraftSummary` argument. Replace `_ever_published` with:
 
 ```python
     def _ever_published_ids(self, prefix: str) -> set[str]:
@@ -139,9 +139,9 @@ def test_the_list_lists_the_published_versions_once() -> None:
 ```
 
 Keep the existing two-line comment above the method (it states why `meta.json` is the marker). In `backend/studio_api/routes.py` add `"everPublished": d.ever_published,` after `"versionPublishedAt": d.version_published_at,` in the list.
-- [ ] **Step 4: green.** `cd backend && poetry run pytest -q && poetry run ruff check . && poetry run ruff format --check . && poetry run pyright`. Expected: all pass.
-- [ ] **Step 5: mutation check.** Change `entry is not None or post_id in ever` to `entry is not None`: the route test fails for `once`. Change `_ever_published_ids` to be called inside the loop per post: the listing-count test fails. Restore both and re-run.
-- [ ] **Step 6: commit.** `git add backend && git commit -m "Say in the post list whether a post was ever published"`.
+- [x] **Step 4: green.** `cd backend && poetry run pytest -q && poetry run ruff check . && poetry run ruff format --check . && poetry run pyright`. Expected: all pass.
+- [x] **Step 5: mutation check.** Change `entry is not None or post_id in ever` to `entry is not None`: the route test fails for `once`. Change `_ever_published_ids` to be called inside the loop per post: the listing-count test fails. Restore both and re-run.
+- [x] **Step 6: commit.** `git add backend && git commit -m "Say in the post list whether a post was ever published"`.
 
 ## Task 2: browser tests for the list flows, run red
 
@@ -157,7 +157,7 @@ async function boxOf(locator: Locator) {
 }
 ```
 
-- [ ] **Step 1: replace the first test's header** (lines 58 to 63 of today's `studio.spec.ts`: from `test("creating a post opens its editor and the API holds the title"` through the `toHaveURL` line) by the block below. Lines 64 to 67 stay: the `toHaveValue(title)` assertion, the `id` line, the `stored(...)` assertion and the closing `});`.
+- [x] **Step 1: replace the first test's header** (lines 58 to 63 of today's `studio.spec.ts`: from `test("creating a post opens its editor and the API holds the title"` through the `toHaveURL` line) by the block below. Lines 64 to 67 stay: the `toHaveValue(title)` assertion, the `id` line, the `stored(...)` assertion and the closing `});`.
 
 ```ts
 test("New post adds a title row that creates the post and opens it; Escape closes the row", async ({ page, request }) => {
@@ -173,8 +173,8 @@ test("New post adds a title row that creates the post and opens it; Escape close
   await expect(page).toHaveURL(/\/posts\/[A-Za-z0-9_-]+$/);
 ```
 
-- [ ] **Step 2:** in `the studio is dark and its page elements are restyled` change the heading line to `await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toHaveCSS("font-size", "30px");`.
-- [ ] **Step 3: replace** the test `Delete asks in a dialog: once for a draft or a post that is live, twice for a post published earlier`: rename it `Delete asks one question: the draft question for a draft, the post question for a live post and for one published earlier`, and replace its last block (the `onceTitle` part) by:
+- [x] **Step 2:** in `the studio is dark and its page elements are restyled` change the heading line to `await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toHaveCSS("font-size", "30px");`.
+- [x] **Step 3: replace** the test `Delete asks in a dialog: once for a draft or a post that is live, twice for a post published earlier`: rename it `Delete asks one question: the draft question for a draft, the post question for a live post and for one published earlier`, and replace its last block (the `onceTitle` part) by:
 
 ```ts
   await page.getByRole("button", { name: `Delete ${onceTitle}` }).click();
@@ -186,7 +186,7 @@ test("New post adds a title row that creates the post and opens it; Escape close
   expect((await request.get(`${API_ORIGIN}/posts/${once.postId}`)).status()).toBe(404);
 ```
 
-- [ ] **Step 4: replace** `the list shows draft and published pills and the white primary button` by these five tests (all inside the same file, after the Delete test):
+- [x] **Step 4: replace** `the list shows draft and published pills and the white primary button` by these five tests (all inside the same file, after the Delete test):
 
 ```ts
 test("the list shows each post's status as a badge and a readable edit time, and filters by status and title", async ({ page, request }) => {
@@ -296,11 +296,11 @@ test("Unpublish in the list asks first and turns the row into a draft", async ({
 });
 ```
 
-- [ ] **Step 5: run red, in a clean checkout of the commit.** Commit the backend and the e2e tests only (`git add backend frontend/e2e && git commit -m "Browser tests for the All posts page"`), then `cd frontend && npm ci && npm run e2e:install && npm run e2e`. Expected: the build succeeds (no frontend type changed yet) and 8 tests fail (New post, dark, Delete one question, status badge, row click, wide, phone, Unpublish) and 19 pass. Paste the count into the PR description.
+- [x] **Step 5: run red, in a clean checkout of the commit.** Commit the backend and the e2e tests only (`git add backend frontend/e2e && git commit -m "Browser tests for the All posts page"`), then `cd frontend && npm ci && npm run e2e:install && npm run e2e`. Expected: the build succeeds (no frontend type changed yet) and 8 tests fail (New post, dark, Delete one question, status badge, row click, wide, phone, Unpublish) and 19 pass. Paste the count into the PR description.
 
 ## Task 3: `lib/posts-view.ts` and the list item type
 
-- [ ] **Step 1: write the failing test** `frontend/lib/posts-view.test.ts`:
+- [x] **Step 1: write the failing test** `frontend/lib/posts-view.test.ts`:
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -386,8 +386,8 @@ describe("editedTitle", () => {
 });
 ```
 
-- [ ] **Step 2: run red.** `cd frontend && npx vitest run lib/posts-view.test.ts`. Expected: fails, module not found.
-- [ ] **Step 3: types and code.** In `frontend/lib/studio-api.ts` add `everPublished: boolean;` as the last field of `ListItem` (after `versionPublishedAt: string | null;`). Create `frontend/lib/posts-view.ts`:
+- [x] **Step 2: run red.** `cd frontend && npx vitest run lib/posts-view.test.ts`. Expected: fails, module not found.
+- [x] **Step 3: types and code.** In `frontend/lib/studio-api.ts` add `everPublished: boolean;` as the last field of `ListItem` (after `versionPublishedAt: string | null;`). Create `frontend/lib/posts-view.ts`:
 
 ```ts
 import type { ListItem } from "./studio-api";
@@ -451,13 +451,13 @@ export function editedTitle(iso: string, timeZone?: string): string {
 }
 ```
 
-- [ ] **Step 4: green.** `npx vitest run lib/posts-view.test.ts`. Expected: 7 tests pass.
-- [ ] **Step 5: mutation check.** Replace `dayNumber(partsOf(now, timeZone)) - dayNumber(then)` by a difference of raw `Date` values divided by 86 400 000: the clock-change test fails. Make `visiblePosts` skip `.toLowerCase()` on the title: the case test fails. Restore.
-- [ ] **Step 6: commit.** `git add frontend/lib && git commit -m "List view helpers: counts, filter and edit time"`.
+- [x] **Step 4: green.** `npx vitest run lib/posts-view.test.ts`. Expected: 7 tests pass.
+- [x] **Step 5: mutation check.** Replace `dayNumber(partsOf(now, timeZone)) - dayNumber(then)` by a difference of raw `Date` values divided by 86 400 000: the clock-change test fails. Make `visiblePosts` skip `.toLowerCase()` on the title: the case test fails. Restore.
+- [x] **Step 6: commit.** `git add frontend/lib && git commit -m "List view helpers: counts, filter and edit time"`.
 
 ## Task 4: `PostsFilter`
 
-- [ ] **Step 1: failing test** `frontend/components/PostsFilter.test.tsx`:
+- [x] **Step 1: failing test** `frontend/components/PostsFilter.test.tsx`:
 
 ```tsx
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -487,8 +487,8 @@ test("a click on a filter reports it and typing in the field reports the text", 
 });
 ```
 
-- [ ] **Step 2: run red** (`npx vitest run components/PostsFilter.test.tsx`; module not found).
-- [ ] **Step 3: code** `frontend/components/PostsFilter.tsx`:
+- [x] **Step 2: run red** (`npx vitest run components/PostsFilter.test.tsx`; module not found).
+- [x] **Step 3: code** `frontend/components/PostsFilter.tsx`:
 
 ```tsx
 import type { StatusFilter } from "../lib/posts-view";
@@ -530,11 +530,11 @@ export function PostsFilter({ filter, counts, text, onFilter, onText }: Props) {
 }
 ```
 
-- [ ] **Step 4: green** (2 tests). **Step 5: mutation:** drop `aria-pressed`: first test fails; restore. **Step 6: commit** `git add frontend/components/PostsFilter* && git commit -m "Posts filter: status buttons with counts and a title field"`.
+- [x] **Step 4: green** (2 tests). **Step 5: mutation:** drop `aria-pressed`: first test fails; restore. **Step 6: commit** `git add frontend/components/PostsFilter* && git commit -m "Posts filter: status buttons with counts and a title field"`.
 
 ## Task 5: `PostsTable`
 
-- [ ] **Step 1: failing test** `frontend/components/PostsTable.test.tsx`:
+- [x] **Step 1: failing test** `frontend/components/PostsTable.test.tsx`:
 
 ```tsx
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -672,8 +672,8 @@ test("the new-post row cancels on Escape and on Cancel, and cannot create withou
 });
 ```
 
-- [ ] **Step 2: run red** (`npx vitest run components/PostsTable.test.tsx`; module not found).
-- [ ] **Step 3: code** `frontend/components/PostsTable.tsx`:
+- [x] **Step 2: run red** (`npx vitest run components/PostsTable.test.tsx`; module not found).
+- [x] **Step 3: code** `frontend/components/PostsTable.tsx`:
 
 ```tsx
 "use client";
@@ -807,11 +807,11 @@ export function PostsTable({ items, now, busyId, creating, onOpen, onUnpublish, 
 }
 ```
 
-- [ ] **Step 4: green** (6 tests). **Step 5: mutation:** remove the `closest("a, button, input")` guard: the fourth test fails; drop `disabled={busy}` on Delete: the third fails; drop `|| creating.busy` from Create post: the busy test of Task 6 (run later) fails; restore. (The width fix is pinned by the browser test of Task 2: with `w-40` on Status, "version 1" wraps under the badge at 1280px and the wide-screen test fails; the plan's `w-48 whitespace-nowrap` keeps them on one line.) **Step 6: commit** `git add frontend/components/PostsTable* && git commit -m "Posts table: rows, status, edit time, actions and the new-post row"`.
+- [x] **Step 4: green** (6 tests). **Step 5: mutation:** remove the `closest("a, button, input")` guard: the fourth test fails; drop `disabled={busy}` on Delete: the third fails; drop `|| creating.busy` from Create post: the busy test of Task 6 (run later) fails; restore. (The width fix is pinned by the browser test of Task 2: with `w-40` on Status, "version 1" wraps under the badge at 1280px and the wide-screen test fails; the plan's `w-48 whitespace-nowrap` keeps them on one line.) **Step 6: commit** `git add frontend/components/PostsTable* && git commit -m "Posts table: rows, status, edit time, actions and the new-post row"`.
 
 ## Task 6: the Posts page
 
-- [ ] **Step 1: failing test.** Replace `frontend/components/Posts.test.tsx` with:
+- [x] **Step 1: failing test.** Replace `frontend/components/Posts.test.tsx` with:
 
 ```tsx
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -1109,8 +1109,8 @@ test("a failed unpublish keeps the row published and shows the error", async () 
 });
 ```
 
-- [ ] **Step 2: run red.** `npx vitest run components/Posts.test.tsx`. Expected: 12 of 19 fail (the old page has no table, filter, New post or Unpublish).
-- [ ] **Step 3: code.** Replace `frontend/components/Posts.tsx` with:
+- [x] **Step 2: run red.** `npx vitest run components/Posts.test.tsx`. Expected: 12 of 19 fail (the old page has no table, filter, New post or Unpublish).
+- [x] **Step 3: code.** Replace `frontend/components/Posts.tsx` with:
 
 ```tsx
 "use client";
@@ -1310,8 +1310,8 @@ export function Posts({ api }: { api?: StudioApi }) {
 }
 ```
 
-- [ ] **Step 4: remove `postStatus`.** In `frontend/lib/live-status.ts` delete the `ListItem` import and `postStatus` (the file keeps `publishedNotice` and `unpublishedNotice`). In `frontend/lib/live-status.test.ts` delete the two `postStatus` tests and drop it from the import, leaving `import { publishedNotice, unpublishedNotice } from "./live-status";`. (The page no longer uses it; its two tests only covered the old list, so they go with it.)
-- [ ] **Step 4b: one page heading.** `frontend/app/page.tsx` renders `<h1>Blog Studio</h1>` above `<Posts />`, which would leave two `h1`s. Make it:
+- [x] **Step 4: remove `postStatus`.** In `frontend/lib/live-status.ts` delete the `ListItem` import and `postStatus` (the file keeps `publishedNotice` and `unpublishedNotice`). In `frontend/lib/live-status.test.ts` delete the two `postStatus` tests and drop it from the import, leaving `import { publishedNotice, unpublishedNotice } from "./live-status";`. (The page no longer uses it; its two tests only covered the old list, so they go with it.)
+- [x] **Step 4b: one page heading.** `frontend/app/page.tsx` renders `<h1>Blog Studio</h1>` above `<Posts />`, which would leave two `h1`s. Make it:
 
 ```tsx
 import { Posts } from "../components/Posts";
@@ -1343,7 +1343,7 @@ test("home page shows the post list", () => {
 
 The browser test of Task 2 (heading "Posts", level 1) pins the single heading in the real page.
 
-- [ ] **Step 4c: dead CSS.** The old list was the last user of `.posts`, `.posts li` and `.muted`. In `frontend/app/globals.css` (inside `@layer components`) replace these three lines:
+- [x] **Step 4c: dead CSS.** The old list was the last user of `.posts`, `.posts li` and `.muted`. In `frontend/app/globals.css` (inside `@layer components`) replace these three lines:
 
 ```css
   .posts { list-style: none; padding: 0; }
@@ -1357,9 +1357,9 @@ by the one line below (`.status` stays: `PostEditor.tsx` uses it), then confirm 
   .status { color: var(--color-muted); }
 ```
 
-- [ ] **Step 5: green.** `npx vitest run components/Posts.test.tsx` (19 tests), then `npm test` (full unit run: 369 tests at the prototype), `npm run lint`.
-- [ ] **Step 6: mutation checks.** (a) In `startDelete` use `post.published` only: the "published once" test fails. (b) Delete `change(post.postId, { everPublished: true })` in the 409 branch: the 409 test fails at its second question. (c) Remove `setNotice(null)` from `begin`: the strip test fails. (d) In `confirmDelete` treat a 404 like any error: the 404 test fails. (e) Drop `|| saving` from the guard in `create`: the busy test fails (two `createPost` calls). Restore each.
-- [ ] **Step 7: commit.** `git add frontend/components frontend/lib frontend/app && git commit -m "Posts page: table, filter, new-post row and the delete and unpublish questions"` (`frontend/app` carries `page.tsx`, `page.test.tsx` and `globals.css`).
+- [x] **Step 5: green.** `npx vitest run components/Posts.test.tsx` (19 tests), then `npm test` (full unit run: 369 tests at the prototype), `npm run lint`.
+- [x] **Step 6: mutation checks.** (a) In `startDelete` use `post.published` only: the "published once" test fails. (b) Delete `change(post.postId, { everPublished: true })` in the 409 branch: the 409 test fails at its second question. (c) Remove `setNotice(null)` from `begin`: the strip test fails. (d) In `confirmDelete` treat a 404 like any error: the 404 test fails. (e) Drop `|| saving` from the guard in `create`: the busy test fails (two `createPost` calls). Restore each.
+- [x] **Step 7: commit.** `git add frontend/components frontend/lib frontend/app && git commit -m "Posts page: table, filter, new-post row and the delete and unpublish questions"` (`frontend/app` carries `page.tsx`, `page.test.tsx` and `globals.css`).
 
 ## Task 7: green end to end, docs, comment cleanup
 
