@@ -316,7 +316,7 @@ def test_publish_then_republish_then_unpublish_then_delete(
     assert client.post(f"/posts/{pid}/publish").status_code == 428
     assert client.post(f"/posts/{pid}/unpublish").status_code == 204
     assert client.post(f"/posts/{pid}/unpublish").status_code == 204
-    assert client.delete(f"/posts/{pid}").status_code == 409  # was published once
+    assert client.delete(f"/posts/{pid}").status_code == 409
     assert client.delete(f"/posts/{pid}?confirm=published").status_code == 204
     assert client.get(f"/posts/{pid}").status_code == 404
 

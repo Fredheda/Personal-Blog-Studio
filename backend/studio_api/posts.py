@@ -133,8 +133,6 @@ class PostService:
         self._clock = clock
         self._new_post_id = new_post_id
 
-    # drafts -----------------------------------------------------------------
-
     def create(self, title: str) -> Draft:
         now = now_iso(self._clock())
         meta = DraftMeta(title=title, created_at=now, updated_at=now)
@@ -285,8 +283,6 @@ class PostService:
                 self._store.delete(layout.DRAFTS, name)
         self._store.delete(layout.DRAFTS, meta_path)
 
-    # revisions --------------------------------------------------------------
-
     def checkpoint(self, post_id: str) -> str:
         """Save the current body as a revision; returns the revision id."""
         draft = self.get(post_id)
@@ -328,8 +324,6 @@ class PostService:
         body = self.get_revision(post_id, revision)
         self.checkpoint(post_id)  # the body being replaced stays recoverable
         return self.update_body(post_id, body, if_match=draft.body_etag)
-
-    # publish ----------------------------------------------------------------
 
     def publish(self, post_id: str, *, if_match: str) -> PublishedMeta:
         draft = self.get(post_id)
@@ -451,8 +445,6 @@ class PostService:
                 )
             )
         return CheckResult(not problems, problems, draft.body_etag, draft.meta_etag)
-
-    # helpers ----------------------------------------------------------------
 
     def _require(self, post_id: str) -> None:
         if self._store.read(layout.DRAFTS, layout.draft_meta(post_id)) is None:

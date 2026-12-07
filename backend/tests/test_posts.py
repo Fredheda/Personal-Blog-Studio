@@ -187,7 +187,7 @@ def test_a_stale_restore_leaves_no_extra_revision(svc: PostService) -> None:
 def test_tags_are_optional_a_post_without_any_publishes_with_an_empty_list(
     svc: PostService, store: InMemoryBlobStore
 ) -> None:
-    pid = ready(svc)  # no tags set
+    pid = ready(svc)
     published = svc.publish(pid, if_match=svc.get(pid).body_etag)
     assert published.tags == []
     index = store.read(layout.PUBLISHED, layout.INDEX)
@@ -322,7 +322,7 @@ def publish(svc: PostService, pid: str):
 def test_a_new_draft_deletes_without_touching_the_published_container(
     svc: PostService, store: InMemoryBlobStore
 ) -> None:
-    pid = svc.create("Hi").post_id  # no slug
+    pid = svc.create("Hi").post_id
     svc.delete(pid)
     assert store.list(layout.DRAFTS, "posts/") == []
     assert svc.list_drafts() == []
@@ -349,7 +349,7 @@ def test_delete_of_a_published_post_needs_confirmation_then_takes_everything(
     svc.checkpoint(pid)
     with pytest.raises(ConfirmationRequired):
         svc.delete(pid)
-    assert svc.get(pid).published_version == 1  # nothing happened
+    assert svc.get(pid).published_version == 1
     svc.delete(pid, confirmed=True)
     assert store.list(layout.DRAFTS, f"posts/{pid}/") == []
     assert store.list(layout.PUBLISHED, f"posts/{pid}/") == []
@@ -395,7 +395,7 @@ def test_delete_retry_after_the_body_is_gone_finishes_the_job(
     store.delete(layout.DRAFTS, layout.draft_body(pid))
     with pytest.raises(PostNotFound):
         svc.get(pid)
-    assert [d.post_id for d in svc.list_drafts()] == [pid]  # still listed
+    assert [d.post_id for d in svc.list_drafts()] == [pid]
     svc.delete(pid)
     assert store.list(layout.DRAFTS, "posts/") == []
 
