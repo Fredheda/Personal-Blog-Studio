@@ -340,6 +340,7 @@ test("on a wide screen the title, status, date and actions sit apart, with room 
   expect(right(version)).toBeLessThanOrEqual(edited.x);
   expect(right(edited)).toBeLessThanOrEqual(unpublish.x);
   expect(remove.x - right(unpublish)).toBeGreaterThanOrEqual(8);
+  expect(remove.x - right(unpublish)).toBeLessThanOrEqual(12);
   expect(right(remove)).toBeLessThanOrEqual(1280);
 });
 
