@@ -84,7 +84,7 @@ CI (`.github/workflows/ci.yml`) runs `workflow-lint`, `backend-test`, `backend-l
 
 ## Security checks
 
-`.github/workflows/security.yml` runs `gitleaks` on every push to a PR and `bandit` (HIGH only) once the PR is ready, plus advisory `pip-audit`, `npm-audit` and CodeQL (findings in the Security tab) on ready PRs and weekly (Mondays); `gh workflow run security.yml --ref main` runs it on demand. Workflow linting is the `workflow-lint` job of `ci.yml`. Run a check locally:
+`.github/workflows/security.yml` runs `gitleaks` on every push to a PR and `bandit` (HIGH only) once the PR is ready, plus advisory `pip-audit`, `npm-audit` and CodeQL (findings in the Security tab) on ready PRs and weekly (Mondays); `gh workflow run security.yml --ref main` runs it on demand. `gitleaks` scans only the commits a PR adds (the weekly and manual runs scan the whole history); `pip-audit` and `npm-audit` are advisory on PRs, so a new advisory against an old dependency does not fail an unrelated PR, and red on the weekly run. Workflow linting is the `workflow-lint` job of `ci.yml`. Run a check locally:
 
 | Check | Command |
 |---|---|
