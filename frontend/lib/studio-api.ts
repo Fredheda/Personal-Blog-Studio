@@ -9,6 +9,7 @@ export type ListItem = {
   version: number | null;
   publishedAt: string | null;
   versionPublishedAt: string | null;
+  everPublished: boolean;
 };
 export type Draft = {
   postId: string;
