@@ -1,10 +1,5 @@
-"""Post authoring: drafts, revisions, publish and unpublish.
-
-All state lives in blob storage (spec section 4). The service holds none.
-Concurrency: a draft body and a draft's metadata are written with the ETag the
-caller last saw (`if_match`), so two tabs cannot silently overwrite each other.
-Publish writes the immutable snapshot first and the shared lookups last, so a
-reader never sees a half-published version.
+"""Post authoring over blob storage (spec section 4); the service holds no state.
+Writes carry the ETag the caller saw; publish writes the snapshot, then the lookups.
 """
 
 import math
