@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type APIResponse, type Locator, type Page } from "@playwright/test";
 
 import { API_ORIGIN } from "./ports.ts";
 
@@ -55,11 +55,24 @@ async function stored(
   return (await must(await request.get(`${API_ORIGIN}/posts/${id}`))).json();
 }
 
-test("creating a post opens its editor and the API holds the title", async ({ page, request }) => {
+const row = (page: Page, title: string) => page.getByRole("row").filter({ hasText: title });
+
+async function boxOf(locator: Locator) {
+  const found = await locator.boundingBox();
+  if (found === null) throw new Error("the element is not visible");
+  return found;
+}
+
+test("New post adds a title row that creates the post and opens it; Escape closes the row", async ({ page, request }) => {
   const title = unique("First post");
   await page.goto("/");
-  await page.getByLabel("Title").fill(title);
-  await page.getByRole("button", { name: "Create post" }).click();
+  await page.getByRole("button", { name: "New post" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Title", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "New post" }).click();
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.getByLabel("Title", { exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/posts\/[A-Za-z0-9_-]+$/);
   await expect(page.getByLabel("Title")).toHaveValue(title);
   const id = new URL(page.url()).pathname.split("/").pop() as string;
@@ -157,7 +170,7 @@ test("the studio is dark and its page elements are restyled", async ({ page, req
   await createPost(request, { title });
   await page.goto("/");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 18, 23)");
-  await expect(page.getByRole("heading", { name: "Blog Studio", level: 1 })).toHaveCSS("font-size", "30px");
+  await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toHaveCSS("font-size", "30px");
   await expect(page.getByRole("link", { name: title, exact: true })).toHaveCSS("text-decoration-line", "underline");
 });
 
@@ -225,7 +238,7 @@ test("publishing shows a green status strip", async ({ page, request }) => {
   await expect(strip).toHaveCSS("border-top-left-radius", "12px");
 });
 
-test("Delete asks in a dialog: once for a draft or a post that is live, twice for a post published earlier", async ({ page, request }) => {
+test("Delete asks one question: the draft question for a draft, the post question for a live post and for one published earlier", async ({ page, request }) => {
   const draftTitle = unique("Doomed draft");
   const liveTitle = unique("Doomed live");
   const onceTitle = unique("Doomed once");
@@ -255,22 +268,118 @@ test("Delete asks in a dialog: once for a draft or a post that is live, twice fo
   expect((await request.get(`${API_ORIGIN}/posts/${live.postId}`)).status()).toBe(404);
 
   await page.getByRole("button", { name: `Delete ${onceTitle}` }).click();
-  await page.getByRole("button", { name: "Delete draft" }).click();
   await expect(page.getByRole("dialog", { name: "Delete this post?" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Delete this draft?" })).toHaveCount(0);
   await page.getByRole("button", { name: "Delete post" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("link", { name: onceTitle })).toHaveCount(0);
   expect((await request.get(`${API_ORIGIN}/posts/${once.postId}`)).status()).toBe(404);
 });
 
-test("the list shows draft and published pills and the white primary button", async ({ page, request }) => {
-  const title = unique("Pills");
-  await createPost(request, { title, slug: `pill-${Math.random().toString(36).slice(2, 8)}`, summary: "Sum", body: "Hello.", publish: true });
+test("the list shows each post's status as a badge and a readable edit time, and filters by status and title", async ({ page, request }) => {
+  const draft = unique("Status draft");
+  const live = unique("Status live");
+  const off = unique("Status off");
+  await createPost(request, { title: draft });
+  await createPost(request, { title: live, slug: slugFor("live"), summary: "Sum", body: "Hello.", publish: true });
+  const gone = await createPost(request, { title: off, slug: slugFor("off"), summary: "Sum", body: "Hello.", publish: true });
+  await must(await request.post(`${API_ORIGIN}/posts/${gone.postId}/unpublish`, { headers: HEADERS }));
   await page.goto("/");
-  const row = page.locator("li", { hasText: title });
-  await expect(row.getByText("Published, version 1")).toBeVisible();
-  await expect(row.locator(".bg-ok")).toHaveCSS("background-color", "rgb(95, 227, 161)");
-  await page.getByLabel("Title").fill("x");
-  await expect(page.getByRole("button", { name: "Create post" })).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New post" })).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+  const liveRow = row(page, live);
+  await expect(liveRow.getByText("Published", { exact: true })).toBeVisible();
+  await expect(liveRow.getByText("version 1")).toBeVisible();
+  await expect(liveRow.locator(".bg-ok")).toHaveCSS("background-color", "rgb(95, 227, 161)");
+  await expect(liveRow.locator("time")).toHaveText(/^Today, \d\d:\d\d$/);
+  await expect(liveRow.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d\d-\d\dT/);
+  await expect(row(page, draft).getByText("Draft", { exact: true })).toBeVisible();
+  await expect(row(page, draft).locator(".bg-ok")).toHaveCount(0);
+  await expect(row(page, off).getByText("Draft", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Published \d+$/ }).click();
+  await expect(row(page, live)).toHaveCount(1);
+  await expect(row(page, draft)).toHaveCount(0);
+  await expect(row(page, off)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Drafts \d+$/ }).click();
+  await expect(row(page, draft)).toHaveCount(1);
+  await expect(row(page, off)).toHaveCount(1);
+  await expect(row(page, live)).toHaveCount(0);
+  await page.getByRole("button", { name: /^All \d+$/ }).click();
+  await page.getByLabel("Filter by title").fill(live.toUpperCase());
+  await expect(row(page, live)).toHaveCount(1);
+  await expect(row(page, draft)).toHaveCount(0);
+  await page.getByLabel("Filter by title").fill("zzz no such post");
+  await expect(page.getByText('No post matches "zzz no such post".')).toBeVisible();
+});
+
+test("a click on a row opens the post", async ({ page, request }) => {
+  const title = unique("Row click");
+  const { postId } = await createPost(request, { title });
+  await page.goto("/");
+  await row(page, title).locator("time").click();
+  await expect(page).toHaveURL(new RegExp(`/posts/${postId}$`));
+});
+
+test("on a wide screen the title, status, date and actions sit apart, with room between the buttons", async ({ page, request }) => {
+  const title = unique("Measured wide");
+  await createPost(request, { title, slug: slugFor("wide"), summary: "Sum", body: "Hello.", publish: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const r = row(page, title);
+  const link = await boxOf(r.getByRole("link", { name: title }));
+  const status = await boxOf(r.getByText("Published", { exact: true }));
+  const version = await boxOf(r.getByText("version 1"));
+  const edited = await boxOf(r.locator("time"));
+  const unpublish = await boxOf(r.getByRole("button", { name: `Unpublish ${title}` }));
+  const remove = await boxOf(r.getByRole("button", { name: `Delete ${title}` }));
+  const right = (box: { x: number; width: number }) => box.x + box.width;
+  expect(right(link)).toBeLessThanOrEqual(status.x);
+  expect(version.y).toBeLessThan(status.y + status.height);
+  expect(right(version)).toBeLessThanOrEqual(edited.x);
+  expect(right(edited)).toBeLessThanOrEqual(unpublish.x);
+  expect(remove.x - right(unpublish)).toBeGreaterThanOrEqual(8);
+  expect(right(remove)).toBeLessThanOrEqual(1280);
+});
+
+test("on a phone each post stacks, nothing scrolls sideways and both buttons stay reachable", async ({ page, request }) => {
+  const title = unique("Measured phone");
+  await createPost(request, { title, slug: slugFor("phone"), summary: "Sum", body: "Hello.", publish: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const r = row(page, title);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const link = await boxOf(r.getByRole("link", { name: title }));
+  const status = await boxOf(r.getByText("Published", { exact: true }));
+  for (const name of [`Unpublish ${title}`, `Delete ${title}`]) {
+    const button = await boxOf(r.getByRole("button", { name }));
+    expect(button.height).toBeGreaterThanOrEqual(32);
+    expect(button.x).toBeGreaterThanOrEqual(0);
+    expect(button.x + button.width).toBeLessThanOrEqual(390);
+    expect(status.y + status.height).toBeLessThanOrEqual(button.y);
+  }
+  expect(link.y + link.height).toBeLessThanOrEqual(status.y);
+});
+
+test("Unpublish in the list asks first and turns the row into a draft", async ({ page, request }) => {
+  const title = unique("Unpublish row");
+  const slug = slugFor("unpub");
+  const { postId } = await createPost(request, { title, slug, summary: "Sum", body: "Hello.", publish: true });
+  const published = async () => ((await (await request.get(`${API_ORIGIN}/posts/${postId}`)).json()) as { published: boolean }).published;
+  await page.goto("/");
+  await row(page, title).getByRole("button", { name: `Unpublish ${title}` }).click();
+  await expect(page.getByRole("dialog", { name: "Unpublish this post?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await published()).toBe(true);
+  await row(page, title).getByRole("button", { name: `Unpublish ${title}` }).click();
+  await page.getByRole("button", { name: "Unpublish", exact: true }).click();
+  await expect(row(page, title).getByText("Draft", { exact: true })).toBeVisible();
+  await expect(row(page, title).getByRole("button", { name: `Unpublish ${title}` })).toHaveCount(0);
+  await expect(page.getByText(`Unpublished. /blog/${slug} can stay on the live site for a few seconds.`)).toBeVisible();
+  await expect.poll(published).toBe(false);
 });
 
 const RAW_HTML_BODY = "# Title\n\nText.\n\n<div>raw</div>\n";
