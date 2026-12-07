@@ -164,6 +164,7 @@ def create_router() -> APIRouter:
                     "version": d.published_version,
                     "publishedAt": d.published_at,
                     "versionPublishedAt": d.version_published_at,
+                    "everPublished": d.ever_published,
                 }
                 for d in service.list_drafts()
             ]

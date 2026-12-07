@@ -43,6 +43,16 @@ class CountingStore(InMemoryBlobStore):
         return super().read(container, path)
 
 
+class ListingStore(InMemoryBlobStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.listings: list[tuple[str, str]] = []
+
+    def list(self, container: str, prefix: str) -> list[str]:
+        self.listings.append((container, prefix))
+        return super().list(container, prefix)
+
+
 @pytest.fixture
 def timed() -> tuple[CountingStore, PostService]:
     """Store and service on one clock, so a body save and a details save are ordered."""
@@ -499,6 +509,18 @@ def test_the_list_reads_the_published_index_once_and_no_body(timed) -> None:
         (layout.PUBLISHED, layout.INDEX)
     ]
     assert not [r for r in store.reads if r[1].endswith("/draft.md")]
+
+
+def test_the_list_lists_the_published_versions_once() -> None:
+    store = ListingStore()
+    svc = PostService(store, clock=Clock())
+    for title in ("A", "B", "C"):
+        svc.create(title)
+    store.listings.clear()
+    svc.list_drafts()
+    assert [i for i in store.listings if i[0] == layout.PUBLISHED] == [
+        (layout.PUBLISHED, "posts/")
+    ]
 
 
 def test_a_draft_without_a_body_blob_still_lists_with_its_details_time(

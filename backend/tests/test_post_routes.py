@@ -169,6 +169,7 @@ def test_list_shows_drafts_newest_first(client: TestClient) -> None:
         "version",
         "publishedAt",
         "versionPublishedAt",
+        "everPublished",
     }
 
 
@@ -218,6 +219,28 @@ def test_a_published_post_reports_its_status_in_the_draft_and_the_list(
     assert (item["published"], item["version"]) == (True, 1)
     assert item["publishedAt"] == published["publishedAt"]
     assert item["versionPublishedAt"] == published["updatedAt"]
+
+
+def test_the_list_says_whether_a_post_was_ever_published(client: TestClient) -> None:
+    draft = new_draft(client, "Draft")
+    live = ready(client, slug="live")
+    client.post(
+        f"/posts/{live['postId']}/publish", headers={"If-Match": live["bodyEtag"]}
+    )
+    once = ready(client, slug="once")
+    client.post(
+        f"/posts/{once['postId']}/publish", headers={"If-Match": once["bodyEtag"]}
+    )
+    client.post(f"/posts/{once['postId']}/unpublish")
+    found = {
+        i["postId"]: (i["published"], i["everPublished"])
+        for i in client.get("/posts").json()["items"]
+    }
+    assert found == {
+        draft["postId"]: (False, False),
+        live["postId"]: (True, True),
+        once["postId"]: (False, True),
+    }
 
 
 def test_check_answers_for_what_is_saved(client: TestClient) -> None:

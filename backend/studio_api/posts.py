@@ -92,6 +92,7 @@ class DraftSummary:
     published_version: int | None
     published_at: str | None
     version_published_at: str | None
+    ever_published: bool
 
     @property
     def published(self) -> bool:
@@ -179,6 +180,7 @@ class PostService:
     def list_drafts(self) -> list[DraftSummary]:
         modified = self._store.modified_times(layout.DRAFTS, "posts/")
         entries = self._index_entries()
+        ever = self._ever_published_ids("posts/")
         found = []
         for name in sorted(modified):
             if name.endswith("/draft.json"):
@@ -199,6 +201,7 @@ class PostService:
                             entry.version if entry else None,
                             entry.published_at if entry else None,
                             entry.updated_at if entry else None,
+                            entry is not None or post_id in ever,
                         )
                     )
         return sorted(found, key=lambda d: d.updated_at, reverse=True)
@@ -478,11 +481,17 @@ class PostService:
             and SlugRef.model_validate_json(blob.content).post_id == draft.post_id
         )
 
-    def _ever_published(self, post_id: str) -> bool:
+    def _ever_published_ids(self, prefix: str) -> set[str]:
         # meta.json is written after the body and before the slug ref, so a first
         # publish that died halfway leaves no meta.json and does not lock the slug.
-        names = self._store.list(layout.PUBLISHED, layout.versions_prefix(post_id))
-        return any(name.endswith("/meta.json") for name in names)
+        return {
+            name.split("/")[1]
+            for name in self._store.list(layout.PUBLISHED, prefix)
+            if name.endswith("/meta.json")
+        }
+
+    def _ever_published(self, post_id: str) -> bool:
+        return post_id in self._ever_published_ids(layout.versions_prefix(post_id))
 
     def _latest_version(self, post_id: str) -> int:
         prefix = layout.versions_prefix(post_id)
