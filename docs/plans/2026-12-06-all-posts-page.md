@@ -2,7 +2,7 @@
 
 > **For agentic workers:** use `superpowers:executing-plans` (inline). Steps use checkbox syntax; flip each box when the step is done.
 
-**Status:** draft, awaiting specialist approval. Spec: `docs/specs/2026-12-06-all-posts-page.md`. Ticket: BLOG-41. One code PR. Runs after BLOG-61 (merged, deployed) and never in parallel with another PR that edits `frontend/components/Posts.tsx` or `frontend/e2e/studio.spec.ts`. The prototype of this plan (branch `proto/all-posts-page`, local only) passed all of it: 369 frontend unit tests, 27 browser tests, lint, types, the production build and 2 new backend tests.
+**Status:** done (PR #94). Spec: `docs/specs/2026-12-06-all-posts-page.md`. Ticket: BLOG-41. One code PR. Runs after BLOG-61 (merged, deployed) and never in parallel with another PR that edits `frontend/components/Posts.tsx` or `frontend/e2e/studio.spec.ts`. The prototype of this plan (branch `proto/all-posts-page`, local only) passed all of it: 369 frontend unit tests, 27 browser tests, lint, types, the production build and 2 new backend tests.
 
 ## TL;DR
 
@@ -1375,8 +1375,8 @@ by the one line below (`.status` stays: `PostEditor.tsx` uses it), then confirm 
   - `Posts.tsx`, `PostsTable.tsx`, `PostsFilter.tsx`, `lib/posts-view.ts` and their tests are written without comments.
 
   Run `scripts/rules/run.sh` and read the `comment-count` table: no file may grow. `git add backend && git commit -m "Cut comments that restate the code"`.
-- [ ] **Step 6: CI gate.** `./scripts/ci-local.sh`. Expected: all checks pass.
-- [ ] **Step 7: audit and draft PR.** Run `auditing-branch-changes`, put its result in the hand-over, `gh pr create --draft`, wait for the draft's own CI, then `gh pr ready`, watch CI, security and the review verdict.
+- [x] **Step 6: CI gate.** `./scripts/ci-local.sh`. Expected: all checks pass.
+- [x] **Step 7: audit and draft PR.** Run `auditing-branch-changes`, put its result in the hand-over, `gh pr create --draft`, wait for the draft's own CI, then `gh pr ready`, watch CI, security and the review verdict.
 
 ## Owner gates
 

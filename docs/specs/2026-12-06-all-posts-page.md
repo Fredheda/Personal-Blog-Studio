@@ -1,7 +1,7 @@
 # All posts page: table, filter, new-post row, delete and unpublish dialogs
 
 - **Ticket:** BLOG-41. Parent design: `docs/specs/2026-11-15-studio-design.md`, sections 7.7, 7.8 and 10 (approved 2026-11-15, BLOG-32). The behaviour that matters is restated below, so this spec stands alone.
-- **Status:** draft, awaiting specialist approval (plan: `docs/plans/2026-12-06-all-posts-page.md`).
+- **Status:** done (PR #94) (plan: `docs/plans/2026-12-06-all-posts-page.md`).
 
 ## Intent
 
