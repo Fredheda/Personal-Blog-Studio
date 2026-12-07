@@ -82,9 +82,7 @@
 
 @layer components {
   main { max-width: 52rem; margin: 0 auto; padding: 2rem; }
-  .posts { list-style: none; padding: 0; }
-  .posts li { margin: 0.5rem 0; }
-  .muted, .status { color: var(--color-muted); }
+  .status { color: var(--color-muted); }
   .status { font-size: 0.9rem; }
   .crepe-host {
     border: 1px solid var(--color-line);

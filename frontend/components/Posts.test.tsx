@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ApiError } from "../lib/problem";
-import type { StudioApi } from "../lib/studio-api";
+import type { ListItem, StudioApi } from "../lib/studio-api";
 import { Posts } from "./Posts";
 
 const push = vi.fn();
@@ -41,106 +41,122 @@ function fakeApi(overrides: Partial<StudioApi> = {}): StudioApi {
   };
 }
 
-test("lists the posts with a link to each editor", async () => {
-  const api = fakeApi({
-    listPosts: async () => [
-      {
-        postId: "01AAAAAAAAAAAAAAAAAAAAAAAA",
-        title: "First",
-        slug: "first",
-        updatedAt: "2026-11-10T10:00:00Z",
-        published: false,
-        version: null,
-        publishedAt: null,
-        versionPublishedAt: null,
-      },
-      {
-        postId: "01BBBBBBBBBBBBBBBBBBBBBBBB",
-        title: "",
-        slug: "",
-        updatedAt: "2026-11-09T10:00:00Z",
-        published: false,
-        version: null,
-        publishedAt: null,
-        versionPublishedAt: null,
-      },
-    ],
-  });
-  render(<Posts api={api} />);
-  const first = await screen.findByRole("link", { name: "First" });
-  expect(first.getAttribute("href")).toBe("/posts/01AAAAAAAAAAAAAAAAAAAAAAAA");
-  expect(screen.getByRole("link", { name: "(untitled)" })).toBeTruthy();
-});
-
-test("each row says whether the post is live as a pill; a post published and then unpublished is a draft", async () => {
-  const base = { updatedAt: "2026-11-10T10:00:00Z", versionPublishedAt: null };
-  const api = fakeApi({
-    listPosts: async () => [
-      { ...base, postId: "01AAAAAAAAAAAAAAAAAAAAAAAA", title: "Live", slug: "live", published: true, version: 1, publishedAt: "2026-11-10T09:00:00Z" },
-      { ...base, postId: "01BBBBBBBBBBBBBBBBBBBBBBBB", title: "Off", slug: "off", published: false, version: null, publishedAt: null },
-    ],
-  });
-  render(<Posts api={api} />);
-  const live = await screen.findByText(/Published, version 1/);
-  expect(live.className).toContain("rounded-full");
-  expect(screen.getByText(/Draft/)).toBeTruthy();
-});
-
-test("says so when there are no posts", async () => {
-  render(<Posts api={fakeApi()} />);
-  expect(await screen.findByText("No posts yet.")).toBeTruthy();
-});
-
-test("creating a post opens its editor", async () => {
-  const createPost = vi.fn(async (title: string) => ({ postId: "01CCCCCCCCCCCCCCCCCCCCCCCC", title }) as never);
-  render(<Posts api={fakeApi({ createPost })} />);
-  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "My post" } });
-  fireEvent.click(screen.getByRole("button", { name: "Create post" }));
-  await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/01CCCCCCCCCCCCCCCCCCCCCCCC"));
-  expect(createPost).toHaveBeenCalledWith("My post");
-});
-
-test("a failed list shows the session message, not an empty list", async () => {
-  render(<Posts api={fakeApi({ listPosts: async () => Promise.reject(new Error("x")) })} />);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
-  expect(screen.queryByText("No posts yet.")).toBeNull();
-});
-
-test("a create that gets no answer says the session may have expired", async () => {
-  const createPost = vi.fn(async () => {
-    throw new ApiError(0, null);
-  });
-  render(<Posts api={fakeApi({ createPost })} />);
-  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "T" } });
-  fireEvent.click(screen.getByRole("button", { name: "Create post" }));
-  expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
-});
-
 const ID = "01AAAAAAAAAAAAAAAAAAAAAAAA";
-const row = {
+const draft: ListItem = {
   postId: ID,
   title: "First",
   slug: "first",
-  updatedAt: "2026-11-10T10:00:00Z",
+  updatedAt: new Date().toISOString(),
   published: false,
   version: null,
   publishedAt: null,
   versionPublishedAt: null,
+  everPublished: false,
 };
-const live = { ...row, published: true, version: 1, publishedAt: "2026-11-10T09:00:00Z" };
+const live: ListItem = {
+  ...draft,
+  postId: "01BBBBBBBBBBBBBBBBBBBBBBBB",
+  title: "Live",
+  slug: "live",
+  published: true,
+  version: 3,
+  publishedAt: "2026-11-10T09:00:00Z",
+  everPublished: true,
+};
+const earlier: ListItem = { ...draft, postId: "01CCCCCCCCCCCCCCCCCCCCCCCC", title: "Earlier", slug: "earlier", everPublished: true };
 const confirmation = new ApiError(409, {
   type: "urn:blog-studio:confirmation-required",
   title: "Confirmation required",
   status: 409,
 });
 
-async function press(name: string) {
-  fireEvent.click(await screen.findByRole("button", { name }));
-}
+const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
 
-test("Delete asks in a dialog, deletes a draft and removes its row", async () => {
+test("lists the posts under the heading Posts, each with a link to its editor", async () => {
+  render(<Posts api={fakeApi({ listPosts: async () => [draft, { ...draft, postId: "01DDDDDDDDDDDDDDDDDDDDDDDD", title: "", slug: "" }] })} />);
+  expect(screen.getByRole("heading", { name: "Posts", level: 1 })).toBeTruthy();
+  const first = await screen.findByRole("link", { name: "First" });
+  expect(first.getAttribute("href")).toBe("/posts/01AAAAAAAAAAAAAAAAAAAAAAAA");
+  expect(screen.getByRole("link", { name: "(untitled)" })).toBeTruthy();
+});
+
+test("an empty studio says so and offers one New post button", async () => {
+  render(<Posts api={fakeApi()} />);
+  expect(await screen.findByText("Nothing written yet")).toBeTruthy();
+  expect(screen.getByText("Give the first post a title. The page, the checks and publishing follow from there.")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "New post" })).toHaveLength(1);
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("New post adds a title row; Enter creates the post and opens it, Escape removes the row", async () => {
+  const createPost = vi.fn(async (title: string) => ({ postId: "01EEEEEEEEEEEEEEEEEEEEEEEE", title }) as never);
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], createPost })} />);
+  await press("New post");
+  fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Escape" });
+  expect(screen.queryByLabelText("Title")).toBeNull();
+  await press("New post");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  My post " } });
+  fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Enter" });
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/01EEEEEEEEEEEEEEEEEEEEEEEE"));
+  expect(createPost).toHaveBeenCalledWith("My post");
+});
+
+test("a create that gets no answer says the session may have expired and keeps the row", async () => {
+  const createPost = vi.fn(async () => {
+    throw new ApiError(0, null);
+  });
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], createPost })} />);
+  await press("New post");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "T" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create post" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
+  expect(screen.getByLabelText("Title")).toBeTruthy();
+});
+
+test("while the create runs, a second Enter and the Create post button send nothing", async () => {
+  const createPost = vi.fn(() => new Promise<never>(() => {}));
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], createPost })} />);
+  await press("New post");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "T" } });
+  fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Enter" });
+  fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Enter" });
+  expect((screen.getByRole("button", { name: "Create post" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Create post" }));
+  expect(createPost).toHaveBeenCalledTimes(1);
+});
+
+test("a failed list shows the session message, not an empty studio", async () => {
+  render(<Posts api={fakeApi({ listPosts: async () => Promise.reject(new Error("x")) })} />);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
+  expect(screen.queryByText("Nothing written yet")).toBeNull();
+});
+
+test("the filters narrow the rows and the counts stay those of the whole list", async () => {
+  render(<Posts api={fakeApi({ listPosts: async () => [draft, live, earlier] })} />);
+  await screen.findByRole("link", { name: "First" });
+  expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+  await press("Published 1");
+  expect(screen.getAllByRole("row")).toHaveLength(2);
+  expect(screen.getByRole("link", { name: "Live" })).toBeTruthy();
+  await press("Drafts 2");
+  expect(screen.queryByRole("link", { name: "Live" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Filter by title"), { target: { value: " EARL" } });
+  expect(screen.getByRole("link", { name: "Earlier" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "First" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Drafts 2" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Filter by title"), { target: { value: "nothing like it" } });
+  expect(screen.getByText('No post matches "nothing like it".')).toBeTruthy();
+});
+
+test("a status filter without a post says what is missing", async () => {
+  render(<Posts api={fakeApi({ listPosts: async () => [draft] })} />);
+  await press("Published 0");
+  expect(screen.getByText("No published posts yet.")).toBeTruthy();
+});
+
+test("Delete asks the draft question for a draft, deletes it and removes its row", async () => {
   const deletePost = vi.fn(async () => undefined);
-  render(<Posts api={fakeApi({ listPosts: async () => [row], deletePost })} />);
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], deletePost })} />);
   await press("Delete First");
   const dialog = await screen.findByRole("dialog", { name: "Delete this draft?" });
   expect(dialog.textContent).toContain('"First" and its revisions are removed. You can get it back for 7 days by asking.');
@@ -148,69 +164,55 @@ test("Delete asks in a dialog, deletes a draft and removes its row", async () =>
   await waitFor(() => expect(screen.queryByRole("link", { name: "First" })).toBeNull());
   expect(deletePost).toHaveBeenCalledTimes(1);
   expect(deletePost).toHaveBeenCalledWith(ID);
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("Keep it closes the dialog and sends nothing; Escape does the same", async () => {
   const deletePost = vi.fn(async () => undefined);
-  render(<Posts api={fakeApi({ listPosts: async () => [row], deletePost })} />);
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], deletePost })} />);
   await press("Delete First");
-  await screen.findByRole("dialog");
-  fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Keep it" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await press("Delete First");
   fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(deletePost).not.toHaveBeenCalled();
-  expect(screen.getByRole("link", { name: "First" })).toBeTruthy();
 });
 
-test("a post that is published now asks once, in the post dialog, and deletes with confirm", async () => {
+test("a post that is live, or was published once, asks the post question once and deletes with confirm", async () => {
   const deletePost = vi.fn(async () => undefined);
-  render(<Posts api={fakeApi({ listPosts: async () => [live], deletePost })} />);
-  await press("Delete First");
+  render(<Posts api={fakeApi({ listPosts: async () => [live, earlier], deletePost })} />);
+  await press("Delete Live");
   const dialog = await screen.findByRole("dialog", { name: "Delete this post?" });
-  expect(dialog.textContent).toContain(
-    '"First" is taken off the blog and removed, with its published versions. You can get it back for 7 days by asking.',
-  );
+  expect(dialog.textContent).toContain('"Live" is taken off the blog and removed, with its published versions. You can get it back for 7 days by asking.');
   fireEvent.click(screen.getByRole("button", { name: "Delete post" }));
-  await waitFor(() => expect(screen.queryByRole("link", { name: "First" })).toBeNull());
-  expect(deletePost).toHaveBeenCalledTimes(1);
-  expect(deletePost).toHaveBeenCalledWith(ID, { confirm: "published" });
-});
-
-test("a post published earlier asks the draft question, then the post question the API asks for", async () => {
-  const deletePost = vi
-    .fn<StudioApi["deletePost"]>()
-    .mockRejectedValueOnce(confirmation)
-    .mockResolvedValueOnce(undefined);
-  render(<Posts api={fakeApi({ listPosts: async () => [row], deletePost })} />);
-  await press("Delete First");
-  fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Live" })).toBeNull());
+  await press("Delete Earlier");
   await screen.findByRole("dialog", { name: "Delete this post?" });
-  expect(deletePost).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Delete post" }));
-  await waitFor(() => expect(screen.queryByRole("link", { name: "First" })).toBeNull());
-  expect(deletePost).toHaveBeenNthCalledWith(1, ID);
-  expect(deletePost).toHaveBeenNthCalledWith(2, ID, { confirm: "published" });
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Earlier" })).toBeNull());
+  expect(deletePost).toHaveBeenCalledTimes(2);
+  expect(deletePost).toHaveBeenNthCalledWith(1, live.postId, { confirm: "published" });
+  expect(deletePost).toHaveBeenNthCalledWith(2, earlier.postId, { confirm: "published" });
 });
 
-test("keeping the post at the second question sends no second delete", async () => {
-  const deletePost = vi.fn<StudioApi["deletePost"]>().mockRejectedValueOnce(confirmation);
-  render(<Posts api={fakeApi({ listPosts: async () => [row], deletePost })} />);
+test("a draft that was published elsewhere after the list loaded gets the post question the API asks for", async () => {
+  const deletePost = vi.fn<StudioApi["deletePost"]>().mockRejectedValueOnce(confirmation).mockResolvedValueOnce(undefined);
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], deletePost })} />);
   await press("Delete First");
   fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
   await screen.findByRole("dialog", { name: "Delete this post?" });
   fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
   expect(deletePost).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("link", { name: "First" })).toBeTruthy();
+  await press("Delete First");
+  await screen.findByRole("dialog", { name: "Delete this post?" });
+  fireEvent.click(screen.getByRole("button", { name: "Delete post" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "First" })).toBeNull());
+  expect(deletePost).toHaveBeenLastCalledWith(ID, { confirm: "published" });
 });
 
 test("another 409 shows an error and never opens the post dialog", async () => {
   const busy = new ApiError(409, { type: "about:blank", title: "Conflict", status: 409 });
-  const deletePost = vi.fn<StudioApi["deletePost"]>().mockRejectedValue(busy);
-  render(<Posts api={fakeApi({ listPosts: async () => [row], deletePost })} />);
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], deletePost: vi.fn().mockRejectedValue(busy) })} />);
   await press("Delete First");
   fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
@@ -219,8 +221,7 @@ test("another 409 shows an error and never opens the post dialog", async () => {
 });
 
 test("a 404 means it is already gone: the row leaves and no error shows", async () => {
-  const deletePost = vi.fn<StudioApi["deletePost"]>().mockRejectedValue(new ApiError(404, null));
-  render(<Posts api={fakeApi({ listPosts: async () => [row], deletePost })} />);
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], deletePost: vi.fn().mockRejectedValue(new ApiError(404, null)) })} />);
   await press("Delete First");
   fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
   await waitFor(() => expect(screen.queryByRole("link", { name: "First" })).toBeNull());
@@ -228,10 +229,65 @@ test("a 404 means it is already gone: the row leaves and no error shows", async 
 });
 
 test("a delete that gets no answer says the session may have expired and keeps the row", async () => {
-  const deletePost = vi.fn<StudioApi["deletePost"]>().mockRejectedValue(new ApiError(0, null));
-  render(<Posts api={fakeApi({ listPosts: async () => [row], deletePost })} />);
+  render(<Posts api={fakeApi({ listPosts: async () => [draft], deletePost: vi.fn().mockRejectedValue(new ApiError(0, null)) })} />);
   await press("Delete First");
   fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
   expect(screen.getByRole("link", { name: "First" })).toBeTruthy();
+});
+
+test("while a delete is in flight the buttons of that row are disabled", async () => {
+  let finish: () => void = () => {};
+  const deletePost = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  render(<Posts api={fakeApi({ listPosts: async () => [draft, live], deletePost })} />);
+  await press("Delete First");
+  fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
+  await waitFor(() => expect((screen.getByRole("button", { name: "Delete First" }) as HTMLButtonElement).disabled).toBe(true));
+  expect((screen.getByRole("button", { name: "Delete Live" }) as HTMLButtonElement).disabled).toBe(false);
+  finish();
+  await waitFor(() => expect(screen.queryByRole("link", { name: "First" })).toBeNull());
+});
+
+test("Unpublish asks, unpublishes, and the row turns into a draft that still asks the post question", async () => {
+  const unpublish = vi.fn(async () => undefined);
+  const deletePost = vi.fn(async () => undefined);
+  render(<Posts api={fakeApi({ listPosts: async () => [live], unpublish, deletePost })} />);
+  await press("Unpublish Live");
+  const dialog = await screen.findByRole("dialog", { name: "Unpublish this post?" });
+  expect(dialog.textContent).toContain("It leaves the blog at once. The draft and its published versions stay in the studio.");
+  fireEvent.click(screen.getByRole("button", { name: "Unpublish" }));
+  await waitFor(() => expect((screen.getByRole("row", { name: /Live/ })).textContent).toContain("Draft"));
+  expect(unpublish).toHaveBeenCalledWith(live.postId);
+  expect(screen.queryByRole("button", { name: "Unpublish Live" })).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("Unpublished. /blog/live can stay on the live site for a few seconds.");
+  expect(screen.getByRole("button", { name: "Drafts 1" })).toBeTruthy();
+  await press("Delete Live");
+  await screen.findByRole("dialog", { name: "Delete this post?" });
+  expect(deletePost).not.toHaveBeenCalled();
+});
+
+test("Keep it published and Escape send nothing, and the green strip goes away with the next action", async () => {
+  const unpublish = vi.fn(async () => undefined);
+  render(<Posts api={fakeApi({ listPosts: async () => [live, draft], unpublish })} />);
+  await press("Unpublish Live");
+  fireEvent.click(await screen.findByRole("button", { name: "Keep it published" }));
+  await press("Unpublish Live");
+  fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+  expect(unpublish).not.toHaveBeenCalled();
+  await press("Unpublish Live");
+  fireEvent.click(await screen.findByRole("button", { name: "Unpublish" }));
+  await screen.findByRole("status");
+  await press("Delete First");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("a failed unpublish keeps the row published and shows the error", async () => {
+  const unpublish = vi.fn(async () => {
+    throw new ApiError(0, null);
+  });
+  render(<Posts api={fakeApi({ listPosts: async () => [live], unpublish })} />);
+  await press("Unpublish Live");
+  fireEvent.click(await screen.findByRole("button", { name: "Unpublish" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
+  expect(screen.getByRole("button", { name: "Unpublish Live" })).toBeTruthy();
 });
