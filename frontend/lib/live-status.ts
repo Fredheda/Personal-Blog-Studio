@@ -1,9 +1,3 @@
-import type { ListItem } from "./studio-api";
-
-export function postStatus(item: Pick<ListItem, "published" | "version">): string {
-  return item.published ? `Published, version ${item.version}` : "Draft";
-}
-
 export function publishedNotice(version: number, slug: string): string {
   return `Published as version ${version}. Live at /blog/${slug}.`;
 }

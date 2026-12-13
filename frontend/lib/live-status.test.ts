@@ -1,14 +1,6 @@
 import { expect, test } from "vitest";
 
-import { postStatus, publishedNotice, unpublishedNotice } from "./live-status";
-
-test("a published post says Published and its version", () => {
-  expect(postStatus({ published: true, version: 2 })).toBe("Published, version 2");
-});
-
-test("an unpublished post says Draft", () => {
-  expect(postStatus({ published: false, version: null })).toBe("Draft");
-});
+import { publishedNotice, unpublishedNotice } from "./live-status";
 
 test("publishing says what is live and where", () => {
   expect(publishedNotice(1, "hello")).toBe("Published as version 1. Live at /blog/hello.");

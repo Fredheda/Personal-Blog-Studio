@@ -1,10 +1,5 @@
-"""Post authoring: drafts, revisions, publish and unpublish.
-
-All state lives in blob storage (spec section 4). The service holds none.
-Concurrency: a draft body and a draft's metadata are written with the ETag the
-caller last saw (`if_match`), so two tabs cannot silently overwrite each other.
-Publish writes the immutable snapshot first and the shared lookups last, so a
-reader never sees a half-published version.
+"""Post authoring over blob storage (spec section 4); the service holds no state.
+Writes carry the ETag the caller saw; publish writes the snapshot, then the lookups.
 """
 
 import math
@@ -92,6 +87,7 @@ class DraftSummary:
     published_version: int | None
     published_at: str | None
     version_published_at: str | None
+    ever_published: bool
 
     @property
     def published(self) -> bool:
@@ -131,8 +127,6 @@ class PostService:
         self._store = store
         self._clock = clock
         self._new_post_id = new_post_id
-
-    # drafts -----------------------------------------------------------------
 
     def create(self, title: str) -> Draft:
         now = now_iso(self._clock())
@@ -179,6 +173,7 @@ class PostService:
     def list_drafts(self) -> list[DraftSummary]:
         modified = self._store.modified_times(layout.DRAFTS, "posts/")
         entries = self._index_entries()
+        ever = self._ever_published_ids("posts/")
         found = []
         for name in sorted(modified):
             if name.endswith("/draft.json"):
@@ -199,6 +194,7 @@ class PostService:
                             entry.version if entry else None,
                             entry.published_at if entry else None,
                             entry.updated_at if entry else None,
+                            entry is not None or post_id in ever,
                         )
                     )
         return sorted(found, key=lambda d: d.updated_at, reverse=True)
@@ -282,8 +278,6 @@ class PostService:
                 self._store.delete(layout.DRAFTS, name)
         self._store.delete(layout.DRAFTS, meta_path)
 
-    # revisions --------------------------------------------------------------
-
     def checkpoint(self, post_id: str) -> str:
         """Save the current body as a revision; returns the revision id."""
         draft = self.get(post_id)
@@ -325,8 +319,6 @@ class PostService:
         body = self.get_revision(post_id, revision)
         self.checkpoint(post_id)  # the body being replaced stays recoverable
         return self.update_body(post_id, body, if_match=draft.body_etag)
-
-    # publish ----------------------------------------------------------------
 
     def publish(self, post_id: str, *, if_match: str) -> PublishedMeta:
         draft = self.get(post_id)
@@ -449,8 +441,6 @@ class PostService:
             )
         return CheckResult(not problems, problems, draft.body_etag, draft.meta_etag)
 
-    # helpers ----------------------------------------------------------------
-
     def _require(self, post_id: str) -> None:
         if self._store.read(layout.DRAFTS, layout.draft_meta(post_id)) is None:
             raise PostNotFound(post_id)
@@ -478,11 +468,17 @@ class PostService:
             and SlugRef.model_validate_json(blob.content).post_id == draft.post_id
         )
 
-    def _ever_published(self, post_id: str) -> bool:
+    def _ever_published_ids(self, prefix: str) -> set[str]:
         # meta.json is written after the body and before the slug ref, so a first
         # publish that died halfway leaves no meta.json and does not lock the slug.
-        names = self._store.list(layout.PUBLISHED, layout.versions_prefix(post_id))
-        return any(name.endswith("/meta.json") for name in names)
+        return {
+            name.split("/")[1]
+            for name in self._store.list(layout.PUBLISHED, prefix)
+            if name.endswith("/meta.json")
+        }
+
+    def _ever_published(self, post_id: str) -> bool:
+        return post_id in self._ever_published_ids(layout.versions_prefix(post_id))
 
     def _latest_version(self, post_id: str) -> int:
         prefix = layout.versions_prefix(post_id)

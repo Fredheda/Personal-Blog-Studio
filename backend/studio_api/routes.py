@@ -1,7 +1,5 @@
-"""HTTP layer of the studio API. Every rule lives in `PostService`.
-
-Routes are plain `def` so FastAPI runs them in its thread pool: the storage
-client is synchronous.
+"""HTTP layer of the studio API; every rule lives in `PostService`.
+Routes are plain `def` (thread pool): the storage client is synchronous.
 """
 
 import re
@@ -164,6 +162,7 @@ def create_router() -> APIRouter:
                     "version": d.published_version,
                     "publishedAt": d.published_at,
                     "versionPublishedAt": d.version_published_at,
+                    "everPublished": d.ever_published,
                 }
                 for d in service.list_drafts()
             ]

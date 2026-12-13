@@ -9,6 +9,7 @@ export type ListItem = {
   version: number | null;
   publishedAt: string | null;
   versionPublishedAt: string | null;
+  everPublished: boolean;
 };
 export type Draft = {
   postId: string;
@@ -65,7 +66,6 @@ export type StudioApi = {
 
 export const CONFIRMATION_REQUIRED_TYPE = "urn:blog-studio:confirmation-required";
 
-/** True for the 409 that asks the caller to confirm deleting a post that was published. */
 export function isConfirmationRequired(error: unknown): boolean {
   return (
     error instanceof ApiError &&
@@ -94,9 +94,8 @@ export function createStudioApi(fetchImpl: typeof fetch = (...args) => fetch(...
         cache: "no-store",
       });
     } catch {
-      // No answer at all: offline, or the expired session's redirect to the
-      // sign-in page, which the browser blocks for a fetch. Status 0 is how the
-      // UI tells the owner to reload and sign in again.
+      // No answer: offline, or the expired session's sign-in redirect, which the
+      // browser blocks for a fetch. Status 0 tells the UI to reload and sign in.
       throw new ApiError(0, null);
     }
     if (!response.ok) {
