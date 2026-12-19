@@ -68,7 +68,7 @@ def test_gitleaks_uses_a_pinned_image_the_full_history_and_no_inline_expressions
     assert "if:" not in block  # runs on every push to a PR, drafts included
     for line in block.splitlines():
         if "${{" in line:
-            assert re.match(r"\s+[A-Z_]+: \$\{\{", line), line  # env assignments only
+            assert re.match(r"\s+[A-Z_]+: \$\{\{", line), line
 
 
 def test_every_other_scan_skips_draft_pull_requests() -> None:
