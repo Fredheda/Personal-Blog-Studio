@@ -1,0 +1,29 @@
+# frontend/AGENTS.md
+
+Next.js 16 and React 19 are newer than most training data: read the guide under `node_modules/next/dist/docs/` before you write frontend code. Repo-wide rules: `../AGENTS.md`. Details: `../docs/architecture.md`, "Frontend".
+
+## Proxy and token
+
+- The browser reaches the studio API only through `/api/studio/...` (`lib/proxy.ts`). The studio API's same-origin guard relies on the rules below.
+- The proxy allows `/posts` only.
+- It forwards no query string, except exactly `confirm=published` on `DELETE /posts/{id}`.
+- It forwards the browser's `X-Blog-Studio` and `Origin` unchanged and never adds them.
+- It sets no CORS headers and has no OPTIONS handler. Next's automatic OPTIONS only sets `Allow`, so a cross-origin preflight still fails.
+- It caps the body at 1 MiB and logs no token, cookie or body.
+- `lib/token.ts` is `server-only`: the managed-identity token never reaches the browser bundle. `tests/hardening.test.ts` fails when a `"use client"` file reaches it, directly or through other modules.
+- To prove it, import and use the module in a client component: `npm run build` must fail. An unused import is dropped before the check.
+
+## Components and styles
+
+- No component calls an effect hook. ESLint rejects it outside `effects/` (named hooks, one per thing outside React). `../docs/development.md` has the cheat sheet of what to write instead.
+- Use the colour tokens (`bg-pane`, `text-muted`, `bg-deep/70`). The theme removes Tailwind's default colours, so `bg-black` and `text-white` produce no rule.
+- Preflight is on: an element needs a base rule or a class to look like anything.
+- Never import Crepe's `theme/common/style.css` or `latex.css`, or any font. They pull in KaTeX's fonts. Import the theme parts one by one, as `CrepeEditor.tsx` does.
+- Fonts are system stacks only. `tests/hardening.test.ts` enforces it; `npm run build` fails on a font file under `.next/static`.
+- Only the body autosaves. Details save through the one Save button; Publish stays disabled while anything is unsaved.
+
+## Servers and tests
+
+- `npm run dev` and `npm run start` carry `--hostname 127.0.0.1`, because Next binds `0.0.0.0` by default. `tests/hardening.test.ts` fails when a script or browser-test server loses it. The Docker images keep `0.0.0.0` on purpose.
+- Browser tests live in `e2e/*.spec.ts`. Each UI ticket adds one per flow it ships, and each test seeds its own post.
+- Azurite is the locked package `e2e/azurite/`. Never run a bare `npx azurite`.
