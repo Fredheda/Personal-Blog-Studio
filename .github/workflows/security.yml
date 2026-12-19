@@ -57,17 +57,17 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Poetry
-        run: pipx install poetry==2.5.1
+      - name: Install Poetry with the export plugin
+        run: |
+          pipx install poetry==2.5.1
+          pipx inject poetry poetry-plugin-export==1.9.0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: backend/.python-version
-          cache: poetry
-          cache-dependency-path: backend/poetry.lock
-      - run: poetry install --no-interaction
-      - run: poetry run pip install pip-audit==2.10.1
-      - name: Audit the Poetry environment
-        run: poetry run pip-audit --local
+      - name: Audit the locked set
+        run: |
+          poetry export --all-groups --without-hashes -o "$RUNNER_TEMP/backend.txt"
+          pipx run --python "$(which python)" pip-audit==2.10.1 -r "$RUNNER_TEMP/backend.txt" --no-deps --disable-pip
 
   npm-audit:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

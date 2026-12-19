@@ -1,7 +1,7 @@
 # `pip-audit` on the exported lock
 
 - **Ticket:** BLOG-65, small. Owner decision 2026-12-19: "3 yes".
-- **Status:** approved by the owner as a ticket; spec and plan in review. Plan: `docs/plans/2026-12-19-pip-audit-export.md`.
+- **Status:** done (PR #110). Plan: `docs/plans/2026-12-19-pip-audit-export.md`.
 
 ## Intent
 
