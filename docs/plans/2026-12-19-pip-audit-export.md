@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans`. Steps use checkbox (`- [ ]`) syntax; flip each box when done.
 
-**Status:** in review.
+**Status:** done (PR #110).
 **Spec:** `docs/specs/2026-12-19-pip-audit-export.md`. Ticket BLOG-65, small; spec and plan merge as a docs-only PR first, the code PR follows from `main`.
 
 **Goal:** the `pip-audit` job audits the exported lock of every dependency group and installs nothing into the project environment.
@@ -94,14 +94,14 @@ Same list, then the same list with `urllib3==1.26.4` planted:
 
 ### Task 0: worktree
 
-- [ ] **Step 1:** from the workspace root: `git -C Personal-Blog-Studio fetch origin`, then `git -C Personal-Blog-Studio worktree add ../.worktrees/Personal-Blog-Studio-pip-audit-code -b ci/pip-audit-export origin/main`, then `cd .worktrees/Personal-Blog-Studio-pip-audit-code/backend && poetry install`. Expected: installs.
-- [ ] **Step 2:** `poetry run pytest -q tests/test_security_workflow.py tests/test_supply_chain.py`. Expected: `22 passed`.
+- [x] **Step 1:** from the workspace root: `git -C Personal-Blog-Studio fetch origin`, then `git -C Personal-Blog-Studio worktree add ../.worktrees/Personal-Blog-Studio-pip-audit-code -b ci/pip-audit-export origin/main`, then `cd .worktrees/Personal-Blog-Studio-pip-audit-code/backend && poetry install`. Expected: installs.
+- [x] **Step 2:** `poetry run pytest -q tests/test_security_workflow.py tests/test_supply_chain.py`. Expected: `22 passed`.
 
 ### Task 1: the job and its test
 
 **Files:** modify `backend/tests/test_security_workflow.py`, `.github/workflows/security.yml`.
 
-- [ ] **Step 1: the failing test.** In `test_the_audit_tools_are_pinned_to_exact_versions` delete this line; the new test covers it:
+- [x] **Step 1: the failing test.** In `test_the_audit_tools_are_pinned_to_exact_versions` delete this line; the new test covers it:
 
 ```python
     assert re.search(r"pip-audit==\d+\.\d+\.\d+", job("pip-audit"))
@@ -126,8 +126,8 @@ def test_pip_audit_reads_the_locked_set_of_every_group_on_the_projects_python() 
     assert block.index("python-version-file: backend/.python-version") < audit.start()
 ```
 
-- [ ] **Step 2:** `cd backend && poetry run pytest -q tests/test_security_workflow.py tests/test_supply_chain.py`. Expected: `1 failed, 22 passed`; the failure is the new test, on the `poetry export` assertion. Keep the output for the PR description.
-- [ ] **Step 3: the job.** In `.github/workflows/security.yml`, job `pip-audit`, replace everything after the `actions/checkout` line with:
+- [x] **Step 2:** `cd backend && poetry run pytest -q tests/test_security_workflow.py tests/test_supply_chain.py`. Expected: `1 failed, 22 passed`; the failure is the new test, on the `poetry export` assertion. Keep the output for the PR description.
+- [x] **Step 3: the job.** In `.github/workflows/security.yml`, job `pip-audit`, replace everything after the `actions/checkout` line with:
 
 ```yaml
       - name: Install Poetry with the export plugin
@@ -145,14 +145,14 @@ def test_pip_audit_reads_the_locked_set_of_every_group_on_the_projects_python() 
 
 The job keeps its `if`, `runs-on`, `timeout-minutes`, `continue-on-error` and `defaults`. If `main` has a newer `setup-python` pin by then, keep the newer one.
 
-- [ ] **Step 4:** the command of Step 2. Expected: `23 passed`. Then `poetry run ruff check . && poetry run ruff format --check . && poetry run pyright`. Expected: clean. Then `actionlint .github/workflows/security.yml` from the repo root. Expected: no output.
-- [ ] **Step 5: commit.** `git add backend/tests/test_security_workflow.py .github/workflows/security.yml && git commit -m "Audit the exported lock with pipx run pip-audit (BLOG-65)"`
+- [x] **Step 4:** the command of Step 2. Expected: `23 passed`. Then `poetry run ruff check . && poetry run ruff format --check . && poetry run pyright`. Expected: clean. Then `actionlint .github/workflows/security.yml` from the repo root. Expected: no output.
+- [x] **Step 5: commit.** `git add backend/tests/test_security_workflow.py .github/workflows/security.yml && git commit -m "Audit the exported lock with pipx run pip-audit (BLOG-65)"`
 
 ### Task 2: the local command, and the gate that it catches a bad pin
 
 **Files:** modify `AGENTS.md` ("Security checks", row "Python dependencies").
 
-- [ ] **Step 1:** replace the row with:
+- [x] **Step 1:** replace the row with:
 
 ```markdown
 | Python dependencies | `cd backend && pipx run --with poetry-plugin-export==1.9.0 poetry==2.5.1 export --all-groups --without-hashes -o /tmp/blog-requirements.txt && pipx run --python "$(poetry run which python)" pip-audit==2.10.1 -r /tmp/blog-requirements.txt --no-deps --disable-pip` (without `--python` every line can be skipped and the audit passes) |
@@ -162,8 +162,8 @@ The job keeps its `if`, `runs-on`, `timeout-minutes`, `continue-on-error` and `d
 
 In the "Dependencies" gotcha change ``Poetry (2.5.1) and pip (26.2.2) are pinned exactly in `ci.yml`, `security.yml` and both backend Dockerfiles: bump them together.`` to ``Poetry (2.5.1) and pip (26.2.2) are pinned exactly in `ci.yml`, `security.yml`, both backend Dockerfiles and the local `pip-audit` command below: bump them together.``
 
-- [ ] **Step 2: gate, clean list.** Run the new command from the repo root. Expected: `No known vulnerabilities found`, exit 0. A real advisory may have appeared since; then report it on the ticket and go on.
-- [ ] **Step 3: gate, planted pin**, in a scratch copy, from `backend/`:
+- [x] **Step 2: gate, clean list.** Run the new command from the repo root. Expected: `No known vulnerabilities found`, exit 0. A real advisory may have appeared since; then report it on the ticket and go on.
+- [x] **Step 3: gate, planted pin**, in a scratch copy, from `backend/`:
 
 ```bash
 sed 's/^urllib3==[^ ]*/urllib3==1.26.4/' /tmp/blog-requirements.txt > /tmp/blog-planted.txt
@@ -173,13 +173,13 @@ rm /tmp/blog-requirements.txt /tmp/blog-planted.txt
 
 Expected: a table of `urllib3 1.26.4` advisories and `exit=1`. Put the result in the PR description.
 
-- [ ] **Step 4: commit.** `git add AGENTS.md && git commit -m "Document the local pip-audit command on the exported lock"`
+- [x] **Step 4: commit.** `git add AGENTS.md && git commit -m "Document the local pip-audit command on the exported lock"`
 
 ### Task 3: hand-over
 
-- [ ] **Step 1:** look at every comment and test in the touched files; delete what restates the code or repeats another test, in a separate commit. Comment counts must not grow.
-- [ ] **Step 2:** set `Status: done (PR #n)` in the spec and in this plan once the PR number is known.
-- [ ] **Step 3:** `./scripts/ci-local.sh`. Expected: `ci-local: all checks passed.` (needs Docker for Azurite; if it is off, say so in the PR and let CI run that step).
+- [x] **Step 1:** look at every comment and test in the touched files; delete what restates the code or repeats another test, in a separate commit. Comment counts must not grow.
+- [x] **Step 2:** set `Status: done (PR #n)` in the spec and in this plan once the PR number is known.
+- [x] **Step 3:** `./scripts/ci-local.sh`. Expected: `ci-local: all checks passed.` (needs Docker for Azurite; if it is off, say so in the PR and let CI run that step).
 - [ ] **Step 4:** `auditing-branch-changes`, draft PR, wait for its CI, `gh pr ready`, wait again. Gate: the log of the `pip-audit` job shows `No known vulnerabilities found`, and its `pipx run` line has `--python`. The job is advisory on a PR, so read its log, not only its colour.
 - [ ] **Step 5:** PR URL to the coordinator; the owner merges. Then clean up the worktree and branch, and BLOG-65 to Done.
 
