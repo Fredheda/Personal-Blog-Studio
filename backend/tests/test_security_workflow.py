@@ -85,9 +85,24 @@ def test_bandit_scans_the_three_packages_at_high_severity_and_not_the_tests() ->
 
 
 def test_the_audit_tools_are_pinned_to_exact_versions() -> None:
-    assert re.search(r"pip-audit==\d+\.\d+\.\d+", job("pip-audit"))
     assert "npm audit --omit=dev --audit-level=high" in job("npm-audit")
     assert "working-directory: frontend" in job("npm-audit")
+
+
+def test_pip_audit_reads_the_locked_set_of_every_group_on_the_projects_python() -> None:
+    block = job("pip-audit")
+    target = '"$RUNNER_TEMP/backend.txt"'
+    assert f"poetry export --all-groups --without-hashes -o {target}" in block
+    audit = re.search(
+        r'pipx run --python "\$\(which python\)" pip-audit==\d+\.\d+\.\d+ '
+        rf"-r {re.escape(target)} --no-deps --disable-pip$",
+        block,
+        re.MULTILINE,
+    )
+    assert audit, (
+        "on another Python every exported line is skipped and the audit passes"
+    )
+    assert block.index("python-version-file: backend/.python-version") < audit.start()
 
 
 def test_codeql_covers_both_languages_and_skips_dependabot() -> None:
