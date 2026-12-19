@@ -28,7 +28,7 @@ describe("comment lint settings", () => {
     "keeps no-warning-comments an error for %s",
     async (path) => {
       const config = await new ESLint({ cwd: process.cwd() }).calculateConfigForFile(path);
-      expect(config.rules?.["no-warning-comments"]?.[0]).toBe(2);
+      expect(config?.rules?.["no-warning-comments"]?.[0]).toBe(2);
     },
   );
 });
