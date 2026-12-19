@@ -1,0 +1,30 @@
+flowchart TB
+  subgraph repo["Repo"]
+    lock["backend/poetry.lock"]
+    test["test_security_workflow.py"]
+    docs["AGENTS.md: local command"]
+  end
+  subgraph job["security.yml job pip-audit"]
+    poetry["pipx: Poetry 2.5.1 with the export plugin 1.9.0"]
+    python["setup-python: 3.13"]
+    list["RUNNER_TEMP/backend.txt: all groups"]
+    audit["pipx run --python 3.13 pip-audit 2.10.1"]
+  end
+  advisories["PyPI advisory data"]
+
+  lock --> poetry
+  poetry -->|"poetry export --all-groups"| list
+  python -->|"which python"| audit
+  list --> audit
+  audit --> advisories
+  test -->|"pins the two commands"| job
+  docs -. "same commands" .-> audit
+
+  classDef new fill:#c8e6c9,stroke:#2e7d32,color:#000
+  classDef changed fill:#ffe0b2,stroke:#ef6c00,color:#000
+  classDef unchanged fill:#e0e0e0,stroke:#616161,color:#000
+  class list new
+  class poetry,audit,test,docs changed
+  class lock,python,advisories unchanged
+
+  legend["Legend: green new, amber changed, grey unchanged."]:::unchanged
