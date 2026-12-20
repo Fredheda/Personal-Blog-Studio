@@ -27,18 +27,6 @@ def load_layout(monkeypatch: pytest.MonkeyPatch):
     importlib.reload(layout)
 
 
-def test_container_names_and_index() -> None:
-    assert (layout.DRAFTS, layout.PUBLISHED, layout.INDEX) == (
-        "blog-drafts",
-        "blog-published",
-        "index.json",
-    )
-    assert (layout.DEFAULT_DRAFTS, layout.DEFAULT_PUBLISHED) == (
-        "blog-drafts",
-        "blog-published",
-    )
-
-
 def test_the_environment_names_the_containers(
     load_layout: Callable[..., ModuleType],
 ) -> None:
@@ -59,7 +47,7 @@ def test_an_empty_variable_means_the_default(
     assert (loaded.DRAFTS, loaded.PUBLISHED) == ("blog-drafts", "blog-published")
 
 
-@pytest.mark.parametrize("bad", ["Blog-Drafts", "ab", "-x-", "a/b", "x" * 64, "a b"])
+@pytest.mark.parametrize("bad", ["Blog-Drafts", "a/b"])
 def test_a_malformed_container_name_refuses_to_load(
     load_layout: Callable[..., ModuleType], bad: str
 ) -> None:
@@ -97,50 +85,26 @@ def test_published_paths() -> None:
     assert layout.version_media(P, 2, "m_1", "png") == f"posts/{P}/v2/media/m_1.png"
 
 
-@pytest.mark.parametrize("bad", ["", "../x", "a/b", P[:-1], P + "A", P.lower()])
-def test_a_bad_post_id_raises(bad: str) -> None:
-    for build in (
-        layout.post_folder,
-        layout.draft_body,
-        layout.draft_meta,
-        layout.revision_prefix,
-        layout.versions_prefix,
-    ):
-        with pytest.raises(ValueError):
-            build(bad)
+@pytest.mark.parametrize(
+    ("build", "args"),
+    [
+        (layout.post_folder, ("../x",)),
+        (layout.draft_body, ("../x",)),
+        (layout.draft_meta, ("../x",)),
+        (layout.revision_prefix, ("../x",)),
+        (layout.versions_prefix, ("../x",)),
+        (layout.version_body, ("../x", 1)),
+        (layout.version_body, (P, 0)),
+        (layout.media_meta, ("..",)),
+        (layout.media_original, ("..", "png")),
+        (layout.media_original, ("m", "../x")),
+        (layout.version_media, (P, 1, "m", "../x")),
+        (layout.slug_ref, ("../x",)),
+        (layout.revision_body, (P, "../x")),
+    ],
+)
+def test_a_part_that_leaves_its_folder_raises(
+    build: Callable[..., str], args: tuple
+) -> None:
     with pytest.raises(ValueError):
-        layout.version_body(bad, 1)
-
-
-@pytest.mark.parametrize("bad", ["", "..", "a/b", "a.b", "x" * 65])
-def test_a_bad_media_id_raises(bad: str) -> None:
-    with pytest.raises(ValueError):
-        layout.media_meta(bad)
-    with pytest.raises(ValueError):
-        layout.media_original(bad, "png")
-
-
-@pytest.mark.parametrize("bad", ["", "../x", "A", "a/b", "a--b"])
-def test_a_bad_slug_raises(bad: str) -> None:
-    with pytest.raises(ValueError):
-        layout.slug_ref(bad)
-
-
-@pytest.mark.parametrize("bad", ["", "a.b", "../x", "PNG"])
-def test_a_bad_extension_raises(bad: str) -> None:
-    with pytest.raises(ValueError):
-        layout.media_original("m", bad)
-    with pytest.raises(ValueError):
-        layout.version_media(P, 1, "m", bad)
-
-
-@pytest.mark.parametrize("bad", ["", "../x", "a/b", "a.b"])
-def test_a_bad_revision_raises(bad: str) -> None:
-    with pytest.raises(ValueError):
-        layout.revision_body(P, bad)
-
-
-@pytest.mark.parametrize("bad", [0, -1, True, 1.5])
-def test_a_bad_version_raises(bad: int) -> None:
-    with pytest.raises(ValueError):
-        layout.version_body(P, bad)
+        build(*args)

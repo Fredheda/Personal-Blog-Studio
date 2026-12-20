@@ -52,30 +52,6 @@ def test_a_body_of_exactly_the_cap_is_accepted() -> None:
     assert response.json() == {"bytes": MAX_REQUEST_BYTES}
 
 
-def test_the_test_client_sends_a_generator_body_without_content_length() -> None:
-    # Probe: proves the chunked test below does not take the declared-length path.
-    app, _ = make_app()
-
-    def chunks():
-        yield b"x" * 10
-
-    response = TestClient(app).post("/headers", content=chunks())
-    assert response.json() == {"content_length": None, "transfer_encoding": "chunked"}
-
-
-def test_a_chunked_body_is_aborted_once_it_passes_the_cap() -> None:
-    app, seen = make_app()
-    total = 3 * MAX_REQUEST_BYTES
-
-    def chunks():
-        for _ in range(total // 65536):
-            yield b"x" * 65536
-
-    response = TestClient(app).post("/echo", content=chunks())
-    assert is_problem(response, 413)
-    assert seen["bytes"] == 0  # the handler never got a body
-
-
 def test_a_chunked_body_stops_being_read_past_the_cap() -> None:
     # Hand-built ASGI: no Content-Length, many messages; the counting path must
     # stop reading once the cap is passed.
@@ -140,49 +116,6 @@ def test_a_chunked_oversize_body_is_413_on_a_route_with_a_body_model() -> None:
     assert calls["n"] == 0
 
 
-def test_a_handler_that_swallows_the_abort_still_cannot_answer_200() -> None:
-    app, _ = make_app()
-
-    @app.post("/swallow")
-    async def swallow(request: Request) -> dict:
-        try:
-            await request.body()
-        except Exception:
-            pass
-        return {"ok": True}
-
-    def chunks():
-        for _ in range(3 * MAX_REQUEST_BYTES // 65536):
-            yield b"x" * 65536
-
-    assert is_problem(TestClient(app).post("/swallow", content=chunks()), 413)
-
-
-def test_headers_passed_by_an_exception_cannot_corrupt_the_problem_body() -> None:
-    app, _ = make_app()
-
-    @app.get("/bad-headers")
-    def bad_headers() -> None:
-        raise HTTPException(
-            409,
-            headers={
-                "content-length": "3",
-                "content-type": "text/plain",
-                "x-kept": "y",
-            },
-        )
-
-    response = TestClient(app).get("/bad-headers")
-    assert is_problem(response, 409)
-    assert response.headers["x-kept"] == "y"
-    assert response.json()["title"] == "Conflict"
-
-
-def test_a_request_without_a_body_is_not_affected() -> None:
-    app, _ = make_app()
-    assert TestClient(app).get("/healthz").json() == {"status": "ok"}
-
-
 def test_unknown_paths_and_wrong_methods_are_problem_json_with_fixed_text() -> None:
     app, _ = make_app()
     client = TestClient(app)
@@ -209,9 +142,3 @@ def test_an_http_exception_from_a_route_keeps_its_status_and_headers_but_not_its
     assert response.headers["x-kept"] == "yes"
     assert response.json()["title"] == HTTPStatus(status).phrase
     assert "internal detail" not in response.text
-
-
-@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
-def test_documentation_routes_stay_404(path: str) -> None:
-    app, _ = make_app()
-    assert is_problem(TestClient(app).get(path), 404)

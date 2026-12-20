@@ -153,6 +153,13 @@ def test_the_list_pages_newest_first_with_cache_headers(
     }
 
 
+def test_a_tag_filters_the_list(client: TestClient, svc: PostService) -> None:
+    publish(svc, "a", tags=["maths"])
+    publish(svc, "b", tags=["python"])
+    items = client.get("/v1/posts?tag=maths").json()["items"]
+    assert [i["slug"] for i in items] == ["a"]
+
+
 def test_if_none_match_returns_304_and_a_change_changes_the_etag(
     client: TestClient, svc: PostService
 ) -> None:
@@ -205,6 +212,7 @@ def test_a_media_path_that_climbs_out_of_its_folder_is_never_signed(
         "limit=51",
         "limit=x",
         "cursor=!!!",
+        "cursor=e30",
         f"tag={'x' * 51}",
         f"cursor={'a' * 201}",
     ],
@@ -331,3 +339,4 @@ def test_the_app_imports_without_an_environment_and_an_unconfigured_one_is_a_503
     assert c.get("/v1/posts").status_code == 503
     assert c.get("/openapi.json").status_code == 404
     assert c.get("/docs").status_code == 404
+    assert c.get("/redoc").status_code == 404

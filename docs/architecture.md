@@ -92,13 +92,13 @@ Contracts and detail that `AGENTS.md` and `frontend/AGENTS.md` link to. The code
 ### Styling
 
 - Styling is Tailwind CSS v4 (`postcss.config.mjs`, `@import "tailwindcss"` in `app/globals.css`).
-- The studio tokens (spec section 7.1 of the studio design) are `--color-*` in the `@theme static` block of `globals.css`. `frontend/lib/contrast.test.ts` fails when a text pair drops below 4.5.
+- The studio tokens (spec section 7.1 of the studio design) are `--color-*` in the `@theme static` block of `globals.css`. Keep every text pair at a contrast of at least 4.5; no test checks it.
 - Preflight is on: an element needs a base rule or a class to look like anything. The page `h1`, `p` and links have base rules in `globals.css`.
 - The Preview is `.post-body`, the class later pages share. It is highlighted by rehype-highlight with the public blog's options (`common` languages plus MATLAB, `plainText` for `math`, `text`, `txt`).
 - The Preview's type rules (headings, paragraph line height, links, inline code) are one unlayered rule shared with the editor (`.crepe-host .milkdown .ProseMirror`), so the two cannot drift.
 - The editor is Crepe's dark theme with its variables mapped to the tokens (`.crepe-host .milkdown`; `outline` is `muted`).
 - Code blocks sit on `deep` through an unlayered three-selector rule, because Crepe's own rule is more specific than a CodeMirror theme. A CodeMirror theme built on the same variables is in `lib/code-theme.ts`.
-- `globals.css` may not contain `url(` (hardening test).
+- `globals.css` may not contain `url(`: the theme loads nothing by URL.
 
 ### Browser tests
 

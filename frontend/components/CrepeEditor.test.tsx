@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { CrepeEditor, type EditorHandle } from "./CrepeEditor";
@@ -19,6 +19,18 @@ test("opening a post reports no change, whatever Crepe normalises on load", asyn
   await waitFor(() => expect(container.querySelector(".ProseMirror")).not.toBeNull());
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(onChange).not.toHaveBeenCalled();
+});
+
+test("an edit reports Markdown without the HTML break Crepe writes for an empty paragraph", async () => {
+  const onChange = vi.fn();
+  const onReady = vi.fn();
+  const { container } = render(<CrepeEditor initial="text" onChange={onChange} onReady={onReady} />);
+  await waitFor(() => expect(onReady).toHaveBeenCalled());
+  fireEvent.keyDown(container.querySelector(".ProseMirror") as HTMLElement, { key: "Enter", keyCode: 13 });
+  await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5000 });
+  const markdown = onChange.mock.lastCall?.[0] as string;
+  expect(markdown).toContain("text");
+  expect(markdown).not.toMatch(/<br/);
 });
 
 test("destroying on unmount does not throw and the host is emptied", async () => {
