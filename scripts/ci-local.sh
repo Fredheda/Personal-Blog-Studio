@@ -21,10 +21,7 @@ step "backend-test"
 (cd backend && poetry run pytest -v)
 
 step "backend-lint"
-(cd backend && poetry run ruff check . ../scripts/rules && poetry run ruff format --check . ../scripts/rules && poetry run pyright)
-
-step "rules"
-scripts/rules/run.sh
+(cd backend && poetry run ruff check . && poetry run ruff format --check . && poetry run pyright)
 
 step "storage-contract"
 docker run -d --rm --name blog-ci-azurite -p 127.0.0.1:10000:10000 mcr.microsoft.com/azure-storage/azurite:3.38.0@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec \

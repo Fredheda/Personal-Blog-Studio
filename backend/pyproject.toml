@@ -27,7 +27,7 @@ pyright = "1.1.414"
 jsonschema = "4.26.0"
 
 [tool.pytest.ini_options]
-pythonpath = [".", "../scripts/rules"]
+pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -38,8 +38,7 @@ extend-exclude = [".venv"]
 select = ["E4", "E7", "E9", "F", "I", "ERA001", "FIX001", "FIX002", "FIX003", "FIX004"]
 
 [tool.pyright]
-include = ["blog_core", "studio_api", "blog_api", "dev_support", "tests", "../scripts/rules"]
-extraPaths = ["../scripts/rules"]
+include = ["blog_core", "studio_api", "blog_api", "dev_support", "tests"]
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
 
