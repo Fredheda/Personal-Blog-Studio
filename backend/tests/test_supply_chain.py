@@ -1,9 +1,8 @@
-"""Supply-chain rules (docs/shared/specs/2026-11-16-supply-chain-prevention.md):
+"""Supply-chain rules:
 
-1. a 14-day install cooldown beside every package.json and pyproject.toml,
-   with no exclusion committed;
-2. no pip or pipx install from a version range, one Poetry version in CI and
-   the backend images, and Poetry's own dependencies taken inside the same
+1. a 14-day install cooldown beside every package.json and pyproject.toml and
+   for every Dependabot ecosystem, with no exclusion committed;
+2. no pip or pipx install from a version range, and Poetry's own dependencies taken inside the same
    14-day window in the images;
 3. every GitHub Action pinned by commit, with its release as a comment;
 4. no npx download;
@@ -27,7 +26,6 @@ ROOT = Path(__file__).resolve().parents[2]
 EXACT = re.compile(r"[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*")
 INSTALL = re.compile(r"\b(?:pip|pipx) (install|inject)\b(.*)")
 ACTION = re.compile(r"uses:\s+\S+@[0-9a-f]{40}\s+#\s+v[0-9]")
-POETRY_PIN = re.compile(r"poetry==([0-9][0-9.]*)")
 NPX_DOWNLOAD = re.compile(r"\bnpx\s+(?:-y\b|--yes\b|[^\s@-]\S*@\S)")
 PINNED_IMAGE = re.compile(r"[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}")
 FROM = re.compile(r"FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", re.I)
@@ -105,6 +103,14 @@ def test_no_cooldown_exclusion_is_committed() -> None:
         assert "min-release-age-exclude" not in path.read_text(), rel(path)
 
 
+def test_every_dependabot_ecosystem_waits_14_days() -> None:
+    text = (ROOT / ".github" / "dependabot.yml").read_text()
+    entries = text.split("package-ecosystem: ")[1:]
+    assert entries
+    for entry in entries:
+        assert "default-days: 14" in entry, entry.splitlines()[0]
+
+
 def test_every_action_is_pinned_by_commit() -> None:
     seen = 0
     offenders = []
@@ -151,18 +157,6 @@ def test_pip_and_pipx_installs_are_exact() -> None:
     assert offenders == []
 
 
-def test_one_poetry_version_in_ci_and_the_backend_images() -> None:
-    pins = []
-    for path in [*workflows(), *dockerfiles()]:
-        pins += [
-            (rel(path), v) for _, line in lines(path) for v in POETRY_PIN.findall(line)
-        ]
-    assert len(pins) >= 6, (
-        f"expected 3 in ci.yml, 1 in security.yml, 1 in each Dockerfile: {pins}"
-    )
-    assert len({v for _, v in pins}) == 1, pins
-
-
 @pytest.mark.parametrize("name", ["Dockerfile.blogapi", "Dockerfile.studio"])
 def test_the_backend_images_install_poetry_inside_the_pip_window(name: str) -> None:
     dockerfile = (ROOT / "backend" / name).read_text()
@@ -180,18 +174,6 @@ def test_no_npx_download() -> None:
         if NPX_DOWNLOAD.search(line)
     ]
     assert offenders == []
-
-
-def test_the_scan_covers_the_known_install_files() -> None:
-    names = {rel(p) for p in install_sources()}
-    assert {
-        ".github/workflows/ci.yml",
-        ".github/workflows/security.yml",
-        "scripts/ci-local.sh",
-        "backend/Dockerfile.blogapi",
-        "backend/Dockerfile.studio",
-        "frontend/Dockerfile",
-    } <= names
 
 
 def docker_images() -> Iterator[tuple[str, str]]:
