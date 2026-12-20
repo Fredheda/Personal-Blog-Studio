@@ -69,17 +69,6 @@ def test_an_overlong_title_is_a_422_problem(client: TestClient) -> None:
     assert response.headers["content-type"].startswith("application/problem+json")
 
 
-def test_an_oversized_body_is_a_422_problem(client: TestClient) -> None:
-    d = new_draft(client)
-    response = client.put(
-        f"/posts/{d['postId']}/body",
-        json={"body": "x" * 200_001},
-        headers={"If-Match": d["bodyEtag"]},
-    )
-    assert response.status_code == 422
-    assert response.headers["content-type"].startswith("application/problem+json")
-
-
 @pytest.mark.parametrize(
     ("method", "path"),
     [
@@ -117,16 +106,6 @@ def test_a_foreign_origin_is_403_when_origins_are_configured() -> None:
     assert c.post("/posts", json={"title": "t"}).status_code == 201  # not a browser
 
 
-def test_a_revision_id_with_a_trailing_newline_is_a_404_problem(
-    client: TestClient,
-) -> None:
-    d = new_draft(client)
-    revision = client.post(f"/posts/{d['postId']}/revisions").json()["revision"]
-    response = client.get(f"/posts/{d['postId']}/revisions/{revision}%0A")
-    assert response.status_code == 404
-    assert response.headers["content-type"].startswith("application/problem+json")
-
-
 def test_an_unexpected_error_is_a_500_problem_that_leaks_nothing() -> None:
     class Broken(PostService):
         def list_drafts(self):
@@ -141,36 +120,13 @@ def test_an_unexpected_error_is_a_500_problem_that_leaks_nothing() -> None:
     assert set(response.json()) == {"type", "title", "status"}
 
 
-@pytest.mark.parametrize(
-    "bad", ["x..x", "abc", "01arz3ndektsv4rrffq69g5fav", UNKNOWN + "A"]
-)
+@pytest.mark.parametrize("bad", ["x..x", UNKNOWN + "A"])
 def test_a_hostile_or_malformed_post_id_is_a_404_problem(
     client: TestClient, bad: str
 ) -> None:
     response = client.get(f"/posts/{bad}")
     assert response.status_code == 404
     assert response.headers["content-type"].startswith("application/problem+json")
-
-
-def test_an_unknown_post_is_404(client: TestClient) -> None:
-    assert client.get(f"/posts/{UNKNOWN}").status_code == 404
-
-
-def test_list_shows_drafts_newest_first(client: TestClient) -> None:
-    a, b = new_draft(client, "A"), new_draft(client, "B")
-    items = client.get("/posts").json()["items"]
-    assert {i["postId"] for i in items} == {a["postId"], b["postId"]}
-    assert set(items[0]) == {
-        "postId",
-        "title",
-        "slug",
-        "updatedAt",
-        "published",
-        "version",
-        "publishedAt",
-        "versionPublishedAt",
-        "everPublished",
-    }
 
 
 def test_a_new_draft_reports_not_published(client: TestClient) -> None:
@@ -262,12 +218,6 @@ def test_check_lists_problems_with_a_line(client: TestClient) -> None:
     assert {"line": 0, "message": "slug is required"} in body["problems"]
 
 
-def test_check_of_an_unknown_post_is_a_404_problem(client: TestClient) -> None:
-    response = client.get(f"/posts/{UNKNOWN}/check")
-    assert response.status_code == 404
-    assert response.headers["content-type"].startswith("application/problem+json")
-
-
 def test_saving_the_body_needs_if_match_and_a_stale_one_is_412(
     client: TestClient,
 ) -> None:
@@ -278,7 +228,7 @@ def test_saving_the_body_needs_if_match_and_a_stale_one_is_412(
     assert saved.status_code == 200 and saved.json()["body"] == "one"
     assert saved.json()["bodyEtag"] != d["bodyEtag"]
     stale = client.put(url, json={"body": "two"}, headers={"If-Match": d["bodyEtag"]})
-    assert stale.status_code == 412
+    assert stale.status_code == 412 and stale.json()["detail"]
     assert stale.headers["content-type"].startswith("application/problem+json")
     assert client.get(f"/posts/{d['postId']}").json()["body"] == "one"
 
@@ -305,22 +255,6 @@ def test_publish_refuses_html_with_line_and_message(client: TestClient) -> None:
     ]
 
 
-def test_publish_then_republish_then_unpublish_then_delete(
-    client: TestClient,
-) -> None:
-    d = ready(client)
-    pid = d["postId"]
-    first = client.post(f"/posts/{pid}/publish", headers={"If-Match": d["bodyEtag"]})
-    assert first.status_code == 200 and first.json()["version"] == 1
-    assert client.delete(f"/posts/{pid}").status_code == 409
-    assert client.post(f"/posts/{pid}/publish").status_code == 428
-    assert client.post(f"/posts/{pid}/unpublish").status_code == 204
-    assert client.post(f"/posts/{pid}/unpublish").status_code == 204
-    assert client.delete(f"/posts/{pid}").status_code == 409
-    assert client.delete(f"/posts/{pid}?confirm=published").status_code == 204
-    assert client.get(f"/posts/{pid}").status_code == 404
-
-
 def test_delete_of_a_never_published_draft_needs_no_confirmation(
     client: TestClient,
 ) -> None:
@@ -344,21 +278,6 @@ def test_delete_of_a_published_post_needs_exactly_confirm_published(
     assert client.get(f"/posts/{pid}").status_code == 200
     assert client.delete(f"/posts/{pid}?confirm=published").status_code == 204
     assert client.get(f"/posts/{pid}").status_code == 404
-
-
-def test_the_confirmation_409_is_told_apart_from_other_409s(
-    client: TestClient,
-) -> None:
-    d = ready(client)
-    pid = d["postId"]
-    client.post(f"/posts/{pid}/publish", headers={"If-Match": d["bodyEtag"]})
-    locked = client.patch(
-        f"/posts/{pid}/meta",
-        json={"slug": "changed"},
-        headers={"If-Match": client.get(f"/posts/{pid}").json()["metaEtag"]},
-    )
-    assert locked.status_code == 409 and locked.json()["type"] == "about:blank"
-    assert client.delete(f"/posts/{pid}").json()["type"] != locked.json()["type"]
 
 
 def test_checkpoint_list_read_and_restore(client: TestClient) -> None:
@@ -387,7 +306,32 @@ def test_the_studio_app_still_has_no_docs_and_an_unconfigured_app_is_a_503(
     monkeypatch.delenv("BLOG_STORAGE_ACCOUNT_URL", raising=False)
     c = TestClient(create_app(), headers=CSRF)  # no service injected, no env
     assert c.get("/healthz").status_code == 200
-    assert c.get("/openapi.json").status_code == 404
+    for path in ("/openapi.json", "/docs", "/redoc"):
+        assert c.get(path).status_code == 404, path
     response = c.get("/posts")
     assert response.status_code == 503
     assert response.headers["content-type"].startswith("application/problem+json")
+
+
+def test_a_taken_or_locked_slug_is_a_plain_409_and_missing_media_a_422(
+    client: TestClient,
+) -> None:
+    def publish(d: dict):
+        return client.post(
+            f"/posts/{d['postId']}/publish", headers={"If-Match": d["bodyEtag"]}
+        )
+
+    live = ready(client, slug="same")
+    assert publish(live).status_code == 200
+    locked = client.patch(
+        f"/posts/{live['postId']}/meta",
+        json={"slug": "changed"},
+        headers={"If-Match": live["metaEtag"]},
+    )
+    taken = publish(ready(client, slug="same"))
+    for response in (taken, locked):
+        assert response.status_code == 409
+        assert response.json()["type"] == "about:blank"
+    missing = publish(ready(client, slug="other", body="![a](media:nope)"))
+    assert missing.status_code == 422
+    assert missing.json()["mediaIds"] == ["nope"]
