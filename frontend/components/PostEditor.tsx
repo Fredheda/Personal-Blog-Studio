@@ -100,7 +100,7 @@ export function PostEditor({ id, api }: { id: string; api?: StudioApi }) {
   // details half is adopted. Taking the body's newer ETag would let the next
   // body save overwrite a change made in another tab without a 412. (The body
   // side is updated by the autosave callback itself.)
-  function adoptDetails(draft: Draft) {
+  function adoptDetails(draft: Draft, sent: Pick<Draft, "title" | "slug" | "summary" | "tags">) {
     setSaved((previous) =>
       previous === null
         ? draft
@@ -116,10 +116,10 @@ export function PostEditor({ id, api }: { id: string; api?: StudioApi }) {
           },
     );
     metaEtag.current = draft.metaEtag;
-    setTitle(draft.title);
-    setSlug(draft.slug);
-    setSummary(draft.summary);
-    setTags(draft.tags);
+    setTitle((now) => (now === sent.title ? draft.title : now));
+    setSlug((now) => (now === sent.slug ? draft.slug : now));
+    setSummary((now) => (now === sent.summary ? draft.summary : now));
+    setTags((now) => (now === sent.tags ? draft.tags : now));
   }
 
   const loadKey = useMemo(() => ({ client, id, reloadKey }), [client, id, reloadKey]);
@@ -211,8 +211,8 @@ export function PostEditor({ id, api }: { id: string; api?: StudioApi }) {
     try {
       if (detailsUnsaved) {
         try {
-          const next = await client.patchMeta(id, { title, slug, summary, tags }, saved!.metaEtag);
-          adoptDetails(next);
+          const sent = { title, slug, summary, tags };
+          adoptDetails(await client.patchMeta(id, sent, saved!.metaEtag), sent);
           setError(null);
           setSaves((n) => n + 1);
         } catch (e) {
