@@ -85,6 +85,7 @@ Without `--python`, every line of the `pip-audit` run can be skipped and the aud
 
 - `.github/workflows/claude-review.yml` reviews each PR once it is ready, on later pushes, and when the owner comments `@claude` on the PR or inline on a diff line.
 - The review is comment-only and ends with an advisory `Verdict:` line: `ready to merge`, or `changes requested (N open)` with the findings.
+- It reports every test the PR adds or changes that fails the "Test value" rule in `AGENTS.md`; such a test is an open finding.
 - Secret: `CLAUDE_CODE_OAUTH_TOKEN` (repo secret). It expires about 2027-11; renew it before then.
 - Fallback if subscription auth is refused: use `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}` in both jobs.
 - Fork PRs, drafts and bot PRs are skipped, except Devin and Claude (allowlisted in the job `if` and `allowed_bots`). Dependabot never gets a review, because its PRs get no secrets.
