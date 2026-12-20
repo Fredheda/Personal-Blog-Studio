@@ -3,11 +3,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import shared_block
-
 RULES = Path(__file__).resolve().parents[2] / "scripts" / "rules"
-FIXTURES = Path(__file__).parent / "fixtures" / "rules"
-GOOD = (FIXTURES / "agents-block-good.md").read_text()
 GIT = [
     "git",
     "-c",
@@ -30,17 +26,12 @@ def present(value: str | None) -> str:
     return value
 
 
-RECORDED = shared_block.digest(present(shared_block.extract(GOOD)))
-
-
-def make_repo(tmp_path: Path, agents: str = GOOD) -> Path:
+def make_repo(tmp_path: Path) -> Path:
     shutil.copytree(
         RULES,
         tmp_path / "scripts" / "rules",
         ignore=shutil.ignore_patterns("__pycache__"),
     )
-    (tmp_path / "scripts" / "rules" / "shared-block.sha256").write_text(RECORDED + "\n")
-    (tmp_path / "AGENTS.md").write_text(agents)
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
     commit_all(tmp_path)
     return tmp_path

@@ -72,7 +72,7 @@ Python 3.13 with Poetry 2 (backend); Node 26 with npm 12.2.2 (frontend, Next.js 
 <!-- shared:start -->
 ## Shared rules (identical in every repo; never edit here)
 
-Copied from the owner's template. Where the repo has `scripts/rules/`, the `shared-block` rule fails CI when this block differs from it.
+Copied from the owner's template.
 
 Hard limits:
 

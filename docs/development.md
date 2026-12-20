@@ -25,7 +25,7 @@ Components do not call `useEffect`, `useLayoutEffect` or `useInsertionEffect`: E
 
 - `workflow-lint`: actionlint.
 - `backend-test`, `backend-lint` (also lints `scripts/rules`).
-- `rules`: `scripts/rules/run.sh` runs `pr-size`, `spec-location`, `shared-block`, `comment-count`, `comment-content` and `plan-diagram`.
+- `rules`: `scripts/rules/run.sh` runs `pr-size`, `spec-location`, `comment-count`, `comment-content` and `plan-diagram`.
 - `storage-contract`: `tests/test_store_contract.py` against Azurite from its pinned image, so conditional writes meet real blob semantics.
 - `frontend-test`, `frontend-checks`, `frontend-e2e` (draft PRs skip it; marking a PR ready runs it).
 
