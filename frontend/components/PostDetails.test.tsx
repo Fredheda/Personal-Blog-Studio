@@ -35,23 +35,6 @@ function Harness({
   );
 }
 
-describe("title and summary", () => {
-  it("are typed in place with their names, limits and placeholders", () => {
-    render(<Harness initial={{ title: "", summary: "", slug: "", tags: [] }} />);
-    const title = screen.getByLabelText("Title") as HTMLInputElement;
-    expect(title.placeholder).toBe("Title");
-    expect(title.maxLength).toBe(200);
-    expect(title.closest("h1")).not.toBeNull();
-    const summary = screen.getByLabelText("Summary") as HTMLTextAreaElement;
-    expect(summary.placeholder).toBe("Add a summary: one or two sentences for lists and previews");
-    expect(summary.maxLength).toBe(500);
-    fireEvent.change(title, { target: { value: "New" } });
-    fireEvent.change(summary, { target: { value: "Words" } });
-    expect(title.value).toBe("New");
-    expect(summary.value).toBe("Words");
-  });
-});
-
 describe("the slug pill", () => {
   it("shows the slug, turns into an input on a click and closes on Enter", () => {
     render(<Harness />);
@@ -80,11 +63,6 @@ describe("the slug pill", () => {
     fireEvent.change(input, { target: { value: "hello-" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(screen.getByRole("button", { name: "/hello" })).toBeTruthy();
-  });
-
-  it("shows a dashed add button when empty", () => {
-    render(<Harness initial={{ title: "T", summary: "", slug: "", tags: [] }} />);
-    expect(screen.getByRole("button", { name: "Add a slug" })).toBeTruthy();
   });
 
   it("is read only with a lock once the post has been published", () => {

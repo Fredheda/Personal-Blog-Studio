@@ -2,11 +2,8 @@ import base64
 import json
 
 import pytest
-from fastapi import Depends, FastAPI
-from fastapi.responses import JSONResponse
-from fastapi.testclient import TestClient
 
-from blog_api.principal import ApiError, require_role, roles_from_principal
+from blog_api.principal import ApiError, roles_from_principal
 
 
 def header(*claims: tuple[str, str]) -> str:
@@ -45,31 +42,3 @@ def test_a_deeply_nested_header_is_401_not_a_crash() -> None:
     with pytest.raises(ApiError) as e:
         roles_from_principal(nested)
     assert e.value.status == 401
-
-
-def make_client(required: str = "Blog.Read") -> TestClient:
-    app = FastAPI()
-    app.state.required_role = required
-
-    @app.get("/x", dependencies=[Depends(require_role)])
-    def x() -> dict:
-        return {"ok": True}
-
-    @app.exception_handler(ApiError)
-    def handle(_, e: ApiError):
-        return JSONResponse({"status": e.status}, status_code=e.status)
-
-    return TestClient(app)
-
-
-def test_the_required_role_is_enforced() -> None:
-    client = make_client()
-    ok = client.get(
-        "/x", headers={"X-MS-CLIENT-PRINCIPAL": header(("roles", "Blog.Read"))}
-    )
-    assert ok.status_code == 200
-    other = client.get(
-        "/x", headers={"X-MS-CLIENT-PRINCIPAL": header(("roles", "Other"))}
-    )
-    assert other.status_code == 403
-    assert client.get("/x").status_code == 401

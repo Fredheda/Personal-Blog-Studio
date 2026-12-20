@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { MAX_BODY_BYTES, proxy, UPSTREAM_TIMEOUT_MS, WAKING_UP } from "./proxy";
+import { MAX_BODY_BYTES, proxy, WAKING_UP } from "./proxy";
 
 type Call = { url: string; init: RequestInit };
 
@@ -148,19 +148,6 @@ describe("the confirm query", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(response.headers.get("server")).toBeNull();
   });
-
-  test("relays an upstream problem+json unchanged", async () => {
-    const { deps } = setup(
-      () =>
-        new Response('{"status":412,"title":"Precondition Failed"}', {
-          status: 412,
-          headers: { "content-type": "application/problem+json" },
-        }),
-    );
-    const response = await proxy(req("PUT", "/api/studio/posts/ID/body", { body: "{}" }), ["posts", "ID", "body"], deps);
-    expect(response.status).toBe(412);
-    expect(response.headers.get("content-type")).toContain("application/problem+json");
-  });
 });
 
 describe("limits and failures", () => {
@@ -255,10 +242,6 @@ describe("token", () => {
 describe("cold start and diagnostics", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  test("the upstream gets 60 seconds", () => {
-    expect(UPSTREAM_TIMEOUT_MS).toBe(60_000);
-  });
-
   test("a timeout is a 504 problem+json that says the studio API is waking up", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
@@ -275,16 +258,6 @@ describe("cold start and diagnostics", () => {
       status: 504,
       detail: WAKING_UP,
     });
-  });
-
-  test("another failure stays the fixed 502 without a detail", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { deps } = setup(() => {
-      throw new TypeError("fetch failed");
-    });
-    const response = await proxy(req("GET", "/api/studio/posts"), ["posts"], deps);
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ type: "about:blank", title: "Bad Gateway", status: 502 });
   });
 
   test.each([

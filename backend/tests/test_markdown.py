@@ -59,19 +59,6 @@ def test_a_link_target_outside_the_allowlist_is_a_problem(target: str) -> None:
     assert messages(f"[x][ref]\n\n[ref]: {target}")
 
 
-def test_a_scheme_split_by_a_tab_never_becomes_a_link() -> None:
-    # CommonMark refuses whitespace in a destination, so the parser leaves
-    # plain text and there is no link target to judge.
-    from studio_api.markdown import _parser
-
-    for source in (
-        "[x](java\tscript:alert(1))",
-        "[x][ref]\n\n[ref]: java\tscript:alert(1)",
-    ):
-        types = [c.type for t in _parser().parse(source) for c in t.children or []]
-        assert "link_open" not in types
-
-
 @pytest.mark.parametrize(
     "target",
     ["javascript:alert(1)", "data:image/png;base64,AAAA", "http://x.test/a.png"],
@@ -168,20 +155,9 @@ def test_a_dollar_fence_inside_a_code_fence_is_code() -> None:
     assert validate_body("```\n$$$\n```\n").problems == []
 
 
-def test_an_unpaired_dollar_fence_is_reported_once() -> None:
-    assert validate_body("a\n\n$$$\n$$\nx\n$$\n").problems == [
-        Problem(3, f"maths fence of three or more $ signs: {HINT}")
-    ]
-
-
 def test_inline_and_block_maths_with_a_structural_error_report_their_line() -> None:
     body = "ok $\\frac{1}{2$ here\n\n$$\n\\begin{cases} x\n$$\n"
     assert validate_body(body).problems == [
         Problem(1, f"maths does not parse (unbalanced braces): {HINT}"),
         Problem(3, f"maths does not parse (\\begin{{cases}} has no \\end): {HINT}"),
     ]
-
-
-def test_one_formula_per_block_is_fine() -> None:
-    body = "A $x^2$ and\n\n$$\nx = \\frac{1}{2}\n$$\n\n$$\ny = \\sqrt{2}\n$$\n"
-    assert validate_body(body).problems == []

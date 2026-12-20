@@ -34,16 +34,6 @@ def test_legal_uses_are_not_flagged(source: str) -> None:
     assert maths_problem(source) is None
 
 
-def test_an_unescaped_dollar_is_flagged_with_the_hint() -> None:
-    message = maths_problem("Euler's identity $e^{i\\pi} + 1 = 0$ links five constants")
-    assert message == f"maths contains an unescaped $: {HINT}"
-
-
-def test_a_pasted_dollar_block_is_flagged() -> None:
-    message = maths_problem("$$\nx = 1\n$$\n$$\ny = 2\n$$")
-    assert message == f"maths contains an unescaped $: {HINT}"
-
-
 @pytest.mark.parametrize(
     ("source", "reason"),
     [

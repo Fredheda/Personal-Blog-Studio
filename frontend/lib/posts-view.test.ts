@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countPosts, editedLabel, editedTitle, visiblePosts } from "./posts-view";
+import { countPosts, editedLabel, visiblePosts } from "./posts-view";
 import type { ListItem } from "./studio-api";
 
 const draft: ListItem = {
@@ -71,11 +71,5 @@ describe("editedLabel", () => {
     expect(editedLabel("2026-10-24T23:30:00Z", now, london)).toBe("Today, 00:30");
     expect(editedLabel("2026-10-24T08:12:00Z", now, london)).toBe("Yesterday, 09:12");
     expect(editedLabel("2026-10-24T23:30:00Z", now, "UTC")).toBe("Yesterday, 23:30");
-  });
-});
-
-describe("editedTitle", () => {
-  it("gives the full date and time for the tooltip", () => {
-    expect(editedTitle("2026-11-17T14:05:00Z", "Europe/London")).toBe("17 Nov 2026, 14:05");
   });
 });

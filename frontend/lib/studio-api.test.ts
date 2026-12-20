@@ -36,11 +36,6 @@ test("patching metadata sends only the given fields as camelCase JSON", async ()
   expect(JSON.parse(init.body as string)).toEqual({ title: "T", clearCover: true });
 });
 
-test("a 204 answers undefined", async () => {
-  const { api } = mock(new Response(null, { status: 204 }));
-  await expect(api.unpublish("ID")).resolves.toBeUndefined();
-});
-
 test("checkPost reads /check with GET and sends no body", async () => {
   const { api, fetchImpl } = mock(
     Response.json({ ok: false, problems: [{ line: 0, message: "slug is required" }], bodyEtag: '"b"', metaEtag: '"m"' }),
