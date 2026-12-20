@@ -8,7 +8,7 @@ Contracts and detail that `AGENTS.md` and `frontend/AGENTS.md` link to. The code
 
 - `Dockerfile.blogapi` copies `blog_core` and `blog_api` only. The read-API process never imports studio code or agent/LLM libraries; `backend/tests/test_apps.py` and `backend/tests/test_dockerfiles.py` pin both.
 - `blog_core` holds ids (`ids.py`), blob paths (`layout.py`), stored-document models (`models.py`) and the `BlobStore` interface (`store.py`).
-- `AzureBlobStore` is the production store (managed identity). `tests/fake_blob_store.py` is the unit-test store.
+- `AzureBlobStore` is the production store (managed identity). `tests/fake_blob_store.py` is the store of the unit tests and the browser tests.
 - The fake's default clock is earlier than any service clock: a test that needs blob times to count passes the service's clock.
 - The store lists last-modified times (`modified_times`), which is how a body save counts as an edit without rewriting `draft.json`.
 - Every blob path comes from `layout.py`.
@@ -102,6 +102,6 @@ Contracts and detail that `AGENTS.md` and `frontend/AGENTS.md` link to. The code
 
 ### Browser tests
 
-- Browser tests (`frontend/e2e/*.spec.ts`, Playwright) run the production build against the real studio API (`backend/e2e_support/studio_app.py`, copied by no Dockerfile) on in-memory Azurite. Only the managed-identity token endpoint is faked (`frontend/e2e/msi.ts`).
-- Azurite is its own locked package, `frontend/e2e/azurite/`: exact version, own lockfile, installed with `npm ci --prefix e2e/azurite`, watched by Dependabot. Never run a bare `npx azurite`.
+- Browser tests (`frontend/e2e/*.spec.ts`, Playwright) run the production build against the real studio API (`backend/e2e_support/studio_app.py`, copied by no Dockerfile). Two things are faked: the blob store (`tests/fake_blob_store.py`, in the API process, empty at each start) and the managed-identity token endpoint (`frontend/e2e/msi.ts`).
+- `AzureBlobStore` is not covered here: the `storage-contract` CI job runs it against Azurite.
 - Easy Auth, Entra tokens and cold starts are not covered. 500, 504 and slow answers stay unit tests of the proxy.

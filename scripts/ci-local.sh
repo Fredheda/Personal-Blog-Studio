@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Needs `poetry install` once in backend/, `npm ci` once in frontend/ and
 # `cd frontend && npm run e2e:install` once. A running local Azurite must be
-# stopped: the browser tests use ports 10000 to 10002.
+# stopped: the storage contract starts its own on port 10000.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,7 +1,7 @@
 """The blob storage the blog code talks to, as a small interface.
 
 Two implementations: `AzureBlobStore` (production, Azurite locally) and the
-in-memory fake used by the unit tests. Both obey the same contract
+in-memory fake used by the unit and browser tests. Both obey the same contract
 (`tests/test_store_contract.py` runs against each).
 """
 
