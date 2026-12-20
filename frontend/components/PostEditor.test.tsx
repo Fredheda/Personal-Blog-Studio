@@ -58,6 +58,13 @@ async function typeSlug(value: string) {
   fireEvent.change(screen.getByLabelText("Slug"), { target: { value } });
 }
 
+async function typeTags(text: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Add a tag" }));
+  const input = screen.getByLabelText("Tags");
+  fireEvent.change(input, { target: { value: text } });
+  fireEvent.keyDown(input, { key: "Enter" });
+}
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -336,6 +343,45 @@ test("a second click during a save sends nothing more", async () => {
   release();
   await waitFor(() => expect(saveButton().disabled).toBe(true)); // nothing unsaved any more
   expect(patchMeta).toHaveBeenCalledTimes(1);
+});
+
+test("details typed while a save runs stay, count as unsaved and go out with the next Save", async () => {
+  let release: () => void = () => {};
+  const patchMeta = vi.fn(async (...args: [string, object, string]) => {
+    const answer = { ...draft, ...args[1], metaEtag: `"m${patchMeta.mock.calls.length + 1}"` };
+    await new Promise<void>((resolve) => (release = resolve));
+    return answer;
+  });
+  render(<PostEditor id={draft.postId} api={fakeApi({ patchMeta })} />);
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "First" } });
+  fireEvent.click(saveButton());
+  await waitFor(() => expect(patchMeta).toHaveBeenCalledTimes(1));
+
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "First and more" } });
+  fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "Longer" } });
+  await typeSlug("hello-2");
+  await typeTags("new");
+  release();
+
+  await waitFor(() => expect(saveButton().disabled).toBe(false));
+  fireEvent.click(saveButton());
+  await waitFor(() => expect(patchMeta).toHaveBeenCalledTimes(2));
+  expect(patchMeta).toHaveBeenLastCalledWith(
+    draft.postId,
+    { title: "First and more", slug: "hello-2", summary: "Longer", tags: ["maths", "new"] },
+    '"m2"',
+  );
+  release();
+  await waitFor(() => expect(saveButton().disabled).toBe(true));
+});
+
+test("a detail the API stores differently shows as stored and counts as saved", async () => {
+  const patchMeta = vi.fn(async () => ({ ...draft, title: "New", metaEtag: '"m2"' }));
+  render(<PostEditor id={draft.postId} api={fakeApi({ patchMeta })} />);
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "New " } });
+  fireEvent.click(saveButton());
+  await waitFor(() => expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("New"));
+  await waitFor(() => expect(saveButton().disabled).toBe(true));
 });
 
 test("removing the last tag saves an empty list, and a post without tags publishes", async () => {
