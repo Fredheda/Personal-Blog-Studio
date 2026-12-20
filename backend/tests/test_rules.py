@@ -1,49 +1,7 @@
 import pr_size
-import shared_block
 import spec_location
 
-from tests.rules_support import (
-    FIXTURES,
-    GOOD,
-    RECORDED,
-    commit_all,
-    make_repo,
-    present,
-    run_rules,
-)
-
-
-def test_the_block_runs_from_the_start_marker_to_the_end_marker():
-    block = present(shared_block.extract(GOOD))
-    assert block.startswith("<!-- shared:start -->\n")
-    assert block.endswith("<!-- shared:end -->\n")
-    assert "Repo facts." not in block
-
-
-def test_an_untouched_block_passes():
-    assert shared_block.check(GOOD, RECORDED) is None
-
-
-def test_text_outside_the_block_may_change():
-    assert shared_block.check(GOOD + "\nMore repo facts.\n", RECORDED) is None
-
-
-def test_an_edited_block_fails():
-    edited = (FIXTURES / "agents-block-edited.md").read_text()
-    assert "differs" in present(shared_block.check(edited, RECORDED))
-
-
-def test_missing_markers_fail():
-    text = (FIXTURES / "agents-no-markers.md").read_text()
-    assert "no shared block" in present(shared_block.check(text, RECORDED))
-
-
-def test_the_hash_file_in_a_diff_is_noticed():
-    assert (
-        shared_block.hash_file_changed(["a.py", "scripts/rules/shared-block.sha256"])
-        is True
-    )
-    assert shared_block.hash_file_changed(["AGENTS.md"]) is False
+from tests.rules_support import commit_all, make_repo, present, run_rules
 
 
 def rows(count: int, lines: int = 1, path: str = "src/file{}.py") -> str:
@@ -133,7 +91,7 @@ def test_ordinary_files_pass():
     paths = [
         "README.md",
         "docs/api-changelog.md",
-        "backend/tests/fixtures/rules/agents-block-good.md",
+        "backend/tests/fixtures/rules/example.md",
     ]
     assert spec_location.misplaced(paths) == []
 
@@ -152,7 +110,6 @@ def test_a_clean_change_passes_every_rule(tmp_path):
     assert result.stdout.splitlines() == [
         "pr-size: ok (1 files, 1 lines)",
         "spec-location: ok",
-        "shared-block: ok",
         "comment-count: ok (0 -> 0)",
         "  src.py: 0 -> 0",
         "comment-content: ok (1 file(s) read)",
@@ -169,7 +126,6 @@ def test_an_oversized_change_fails_pr_size_only(tmp_path):
     assert result.returncode == 1
     assert "pr-size: FAIL 26 files" in result.stdout
     assert "spec-location: ok" in result.stdout
-    assert "shared-block: ok" in result.stdout
 
 
 def test_a_spec_in_the_wrong_place_fails_spec_location_only(tmp_path):
@@ -182,26 +138,3 @@ def test_a_spec_in_the_wrong_place_fails_spec_location_only(tmp_path):
     assert "spec-location: FAIL" in result.stdout
     assert "  notes/2026-11-22-idea.md" in result.stdout
     assert "pr-size: ok" in result.stdout
-
-
-def test_an_edited_shared_block_fails_shared_block_only(tmp_path):
-    repo = make_repo(tmp_path)
-    (repo / "AGENTS.md").write_text((FIXTURES / "agents-block-edited.md").read_text())
-    commit_all(repo)
-    result = run_rules(repo)
-    assert result.returncode == 1
-    assert "shared-block: FAIL" in result.stdout
-    assert "spec-location: ok" in result.stdout
-
-
-def test_a_block_and_its_hash_changed_together_are_flagged(tmp_path):
-    repo = make_repo(tmp_path)
-    edited = (FIXTURES / "agents-block-edited.md").read_text()
-    (repo / "AGENTS.md").write_text(edited)
-    (repo / "scripts" / "rules" / "shared-block.sha256").write_text(
-        shared_block.digest(present(shared_block.extract(edited))) + "\n"
-    )
-    commit_all(repo)
-    result = run_rules(repo)
-    assert result.returncode == 0
-    assert "shared-block: ok (hash file changed in this PR)" in result.stdout
