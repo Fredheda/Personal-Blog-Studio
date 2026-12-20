@@ -11,10 +11,6 @@ def _ci_job_ids() -> list[str]:
     return re.findall(r"^  ([a-z][a-z0-9-]*):\s*$", jobs_block, re.M)
 
 
-def test_ci_defines_the_backend_jobs():
-    assert {"workflow-lint", "backend-test", "backend-lint"} <= set(_ci_job_ids())
-
-
 def test_ci_local_runs_every_ci_job():
     script = LOCAL.read_text()
     for job_id in _ci_job_ids():

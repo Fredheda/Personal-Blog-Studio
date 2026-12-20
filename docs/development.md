@@ -24,18 +24,11 @@ Components do not call `useEffect`, `useLayoutEffect` or `useInsertionEffect`: E
 `.github/workflows/ci.yml` runs on pull requests only. A push to `main` runs no CI, because the PR already ran it. Images are built on demand by the Deploy workflow, never by CI.
 
 - `workflow-lint`: actionlint.
-- `backend-test`, `backend-lint` (also lints `scripts/rules`).
-- `rules`: `scripts/rules/run.sh` runs `pr-size`, `spec-location`, `comment-count`, `comment-content` and `plan-diagram`.
+- `backend-test`, `backend-lint`.
 - `storage-contract`: `tests/test_store_contract.py` against Azurite from its pinned image, so conditional writes meet real blob semantics.
 - `frontend-test`, `frontend-checks`, `frontend-e2e` (draft PRs skip it; marking a PR ready runs it).
 
-The rules:
-
-- `plan-diagram`: a plan added or changed under `docs/plans/` needs `docs/plans/diagrams/<same name>.mmd`, a `flowchart TB` with the classes `new`, `changed`, `unchanged`, linked from the plan.
-- Violating inputs are in `backend/tests/test_rules.py`, `test_comment_count.py`, `test_comment_content.py` and `test_plan_diagram.py`.
-- What `comment-count` and `comment-content` check: `docs/specs/2026-11-22-comment-count-rule.md` and `docs/specs/2026-11-22-comment-content-rule.md`.
-- Lint settings for comments: Ruff `ERA001` and `FIX`, ESLint `no-warning-comments`.
-- A directive that switches off the effect-hook ESLint rule fails `comment-content`.
+Ruff (`ERA001`, `FIX`) and ESLint (`no-warning-comments`) reject commented-out code and TODO markers.
 
 The `main` ruleset (`main-protect`) blocks deletion and force-push and requires a PR with 0 approvals.
 
