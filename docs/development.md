@@ -32,7 +32,7 @@ Ruff (`ERA001`, `FIX`) and ESLint (`no-warning-comments`) reject commented-out c
 
 The `main` ruleset (`main-protect`) blocks deletion and force-push and requires a PR with 0 approvals.
 
-- Required CI checks: `workflow-lint`, `backend-test`, `backend-lint`, `frontend-test`, `frontend-checks`, `frontend-e2e`.
+- Required CI checks: `workflow-lint`, `backend-test`, `backend-lint`, `storage-contract`, `frontend-test`, `frontend-checks`, `frontend-e2e`.
 - Required security checks: `gitleaks`, `bandit`. `bandit` is skipped on a draft PR, which counts as passing.
 - Advisory: `pip-audit`, `npm-audit`, `codeql`.
 - A job-id change needs a ruleset update in the same change.
