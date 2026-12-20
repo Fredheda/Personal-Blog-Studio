@@ -39,9 +39,9 @@ The `main` ruleset (`main-protect`) blocks deletion and force-push and requires 
 
 ## Browser tests
 
-- `cd frontend && npm run e2e:install` installs Chromium and Azurite once.
+- `cd frontend && npm run e2e:install` installs Chromium once.
 - `cd frontend && npm run e2e` builds first. `E2E_SKIP_BUILD=1` reuses `.next`.
-- Ports 3200, 8200, 8201 and 10000 to 10002 must be free.
+- Ports 3200, 8200 and 8201 must be free.
 - Each test seeds its own post through the API; no test assumes an empty list. Each UI ticket adds one browser test per flow it ships.
 - The architecture is in `docs/architecture.md`, "Browser tests".
 
@@ -67,7 +67,7 @@ Without `--python`, every line of the `pip-audit` run can be skipped and the aud
 
 ## Dependencies
 
-- `frontend/.npmrc`, `frontend/e2e/azurite/.npmrc` and `backend/poetry.toml` make npm and Poetry resolve only versions at least 14 days old (Dependabot's window). `npm ci` and `poetry install` install the locked versions and are not affected.
+- `frontend/.npmrc` and `backend/poetry.toml` make npm and Poetry resolve only versions at least 14 days old (Dependabot's window). `npm ci` and `poetry install` install the locked versions and are not affected.
 - A security fix younger than 14 days is taken only on the owner's yes for that package and version, with a one-off `npm install <package>@<version> --min-release-age-exclude=<package>` or `POETRY_SOLVER_MIN_RELEASE_AGE_EXCLUDE=<package> poetry update <package>`. Never commit an exclusion.
 - npm is pinned to 12.2.2 in every Dockerfile stage and every CI job that uses `actions/setup-node` (needs Node `^24.15.0 || >=26`). `backend/tests/test_npm_pin.py` enforces one version everywhere.
 - npm 12 blocks dependency install scripts unless `frontend/package.json` `allowScripts` lists them. Approve a needed script with `npm install-scripts approve <pkg>`.
@@ -75,7 +75,7 @@ Without `--python`, every line of the `pip-audit` run can be skipped and the aud
 - GitHub Actions are pinned by commit with the release as a comment. Dependabot updates them.
 - Every Docker image is pinned as `<tag>@sha256:<digest>`. Dependabot proposes digest updates for the Dockerfile `FROM` lines.
 - The gitleaks, actionlint and Azurite `docker run` images are bumped by hand: `docker buildx imagetools inspect <image>:<tag>`, then copy the top-level `Digest` (the multi-platform index) into every reference to that image.
-- References: gitleaks in `security.yml` and the table above; actionlint in `ci.yml` and `scripts/ci-local.sh`; Azurite in the same two, on the version `frontend/e2e/azurite` locks.
+- References: gitleaks in `security.yml` and the table above; actionlint in `ci.yml` and `scripts/ci-local.sh`; Azurite in the same two and `DEPLOYMENT.md`.
 - `backend/tests/test_supply_chain.py` fails the PR when a rule is broken.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs: one grouped PR per ecosystem for minor and patch updates, majors separate, only releases older than 14 days.
 - The Node 26 and Python 3.13 images are left to hand. The `typescript` major is ignored until typescript-eslint supports TypeScript 7.x; remove the `ignore` entry then.

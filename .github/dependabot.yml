@@ -21,10 +21,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: npm
-    # The second directory is the browser tests' own locked Azurite package.
-    directories:
-      - /frontend
-      - /frontend/e2e/azurite
+    directory: /frontend
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

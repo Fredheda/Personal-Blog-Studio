@@ -1,4 +1,4 @@
-"""In-memory BlobStore for unit tests. Same contract as the Azure store."""
+"""In-memory BlobStore for unit and browser tests. Same contract as the Azure store."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta

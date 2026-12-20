@@ -26,7 +26,6 @@ Repo-wide rules: `../AGENTS.md`. Details: `../docs/architecture.md`, "Frontend".
 
 - `npm run dev` and `npm run start` carry `--hostname 127.0.0.1`, because Next binds `0.0.0.0` by default. `tests/hardening.test.ts` fails when a script loses it. The browser-test servers bind `127.0.0.1` too (`playwright.config.ts`). The Docker images keep `0.0.0.0` on purpose.
 - Browser tests live in `e2e/*.spec.ts`. Each UI ticket adds one per flow it ships, and each test seeds its own post.
-- Azurite is the locked package `e2e/azurite/`. Never run a bare `npx azurite`.
 - `next dev` rewrites the block below when the Next.js version changes it. Commit that change; write own rules above the block.
 
 <!-- BEGIN:nextjs-agent-rules -->

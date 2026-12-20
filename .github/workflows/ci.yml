@@ -141,9 +141,7 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: |
-            frontend/package-lock.json
-            frontend/e2e/azurite/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - run: npm install -g npm@12.2.2 && npm --version
       - run: npm ci
         working-directory: frontend
@@ -151,14 +149,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: azurite
-        with:
-          path: frontend/e2e/azurite/node_modules
-          key: azurite-${{ runner.os }}-${{ hashFiles('frontend/e2e/azurite/package-lock.json') }}
-      - run: npm ci --prefix e2e/azurite
-        if: steps.azurite.outputs.cache-hit != 'true'
-        working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: npm run e2e

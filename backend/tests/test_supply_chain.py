@@ -77,7 +77,7 @@ def rel(path: Path) -> str:
 
 def test_every_npm_project_has_the_cooldown() -> None:
     projects = {p.parent for p in tracked("**/package.json")}
-    assert projects == {ROOT / "frontend", ROOT / "frontend" / "e2e" / "azurite"}, (
+    assert projects == {ROOT / "frontend"}, (
         "a new npm project needs a cooldown and an entry here"
     )
     for project in projects:

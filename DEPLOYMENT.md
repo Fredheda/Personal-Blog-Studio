@@ -61,18 +61,16 @@ Limits: the registry is in legacy permission mode, so pushes cannot be scoped pe
 
 ### Storage tests against Azurite
 
-Start Azurite (local only) on its default ports, run the contract against it, stop it. Azurite is the locked package of the browser tests (`frontend/e2e/azurite/`; `cd frontend && npm run e2e:install` installs it from its lockfile): never a bare `npx`. `UseDevelopmentStorage=true` is the SDK's shorthand for Azurite's built-in development account, so no key is written down here (a spelled-out key trips the secret scan even though it is public).
+Start Azurite from the image CI uses, run the contract against it, stop it. `UseDevelopmentStorage=true` is the SDK's shorthand for Azurite's built-in development account, so no key is written down here (a spelled-out key trips the secret scan even though it is public).
 
 ```bash
-mkdir -p /tmp/azurite-blog && frontend/e2e/azurite/node_modules/.bin/azurite --silent --skipApiVersionCheck --blobHost 127.0.0.1 --queueHost 127.0.0.1 --tableHost 127.0.0.1 --location /tmp/azurite-blog &
-AZURITE_PID=$!
-cd backend
-export AZURITE_CONNECTION_STRING="UseDevelopmentStorage=true"
-poetry run pytest tests/test_store_contract.py -q   # expect 25 passed, 1 skipped
-kill "$AZURITE_PID"
+docker run -d --rm --name blog-azurite -p 127.0.0.1:10000:10000 mcr.microsoft.com/azure-storage/azurite:3.38.0@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec \
+  azurite-blob --blobHost 0.0.0.0 --inMemoryPersistence --skipApiVersionCheck
+(cd backend && AZURITE_CONNECTION_STRING=UseDevelopmentStorage=true poetry run pytest tests/test_store_contract.py -q)   # expect 25 passed, 1 skipped
+docker stop blog-azurite
 ```
 
-CI runs Azurite only for the browser tests; the in-memory fake is held to the same contract by running this locally when `blog_core/store.py`, `azure_store.py` or the fake change. A coding agent starts it as a harness background task and stops it as a task, never with `&` and a saved PID (workspace rule for local runs).
+`0.0.0.0` is inside the container; the published port is on `127.0.0.1` only. The `storage-contract` CI job and `scripts/ci-local.sh` run the same. Run it when `blog_core/store.py`, `azure_store.py` or the fake change.
 
 ## Complete local run (dev containers)
 
