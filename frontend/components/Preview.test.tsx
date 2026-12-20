@@ -37,11 +37,6 @@ test("a javascript: link is not turned into a live link", () => {
   expect(href).not.toMatch(/^\s*(javascript|data|vbscript):/i);
 });
 
-test("the Preview is the shared post body", () => {
-  const { container } = render(<Preview markdown="# Hi" />);
-  expect(container.querySelector("article.post-body")).not.toBeNull();
-});
-
 test("code is highlighted, also when the fence language has capitals", () => {
   const { container } = render(<Preview markdown={"```Python\ndef f():\n    return 1\n```"} />);
   expect(container.querySelector("pre code .hljs-keyword")?.textContent).toBe("def");

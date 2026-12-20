@@ -66,7 +66,7 @@ Python 3.13 with Poetry 2 (backend); Node 26 with npm 12.2.2 (frontend, Next.js 
 - `blog_core.app_factory.create_base_app` caps request bodies at 1 MiB and answers with problem+json. Build every app through it.
 - Every blob path comes from `blog_core/layout.py`.
 - npm is pinned to one version everywhere (`backend/tests/test_npm_pin.py`). Pins and digests are bumped together: `docs/development.md`, "Dependencies".
-- Fonts are system stacks only; `frontend/tests/hardening.test.ts` enforces it.
+- Fonts are system stacks only; `npm run build` fails on a font file in the client bundle.
 - A pull request is checked by the CI jobs in `docs/development.md`; a job-id change needs a ruleset update in the same change.
 
 <!-- shared:start -->

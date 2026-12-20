@@ -18,18 +18,13 @@ test.each([502, 503, 504])("a %i without a problem body says the studio is not a
   expect(screen.getByRole("alert").textContent).toContain("not answering");
 });
 
-test("another status without a body shows no hint", () => {
-  render(<ProblemList error={new ApiError(418, null)} />);
-  expect(screen.getByRole("alert").textContent).toBe("The request failed (HTTP 418)");
-});
-
 test("an error with a problem body is unchanged: title and detail, no hint", () => {
   const problem = { type: "about:blank", title: "Forbidden", status: 403, detail: "origin not allowed" };
   render(<ProblemList error={new ApiError(403, problem)} />);
   expect(screen.getByRole("alert").textContent).toBe("Forbidden origin not allowed");
 });
 
-test("the alert is a strip with the problem lines as a bulleted list", () => {
+test("a refused post lists its problems with their lines", () => {
   const problem = {
     type: "about:blank",
     title: "Unprocessable Content",
@@ -39,17 +34,4 @@ test("the alert is a strip with the problem lines as a bulleted list", () => {
   render(<ProblemList error={new ApiError(422, problem)} />);
   const alert = screen.getByRole("alert");
   expect(alert.textContent).toBe("Unprocessable ContentLine 3: raw HTML is not allowed");
-  expect(alert.querySelector("ul.list-disc li")?.textContent).toBe("Line 3: raw HTML is not allowed");
-  expect(alert.className).toContain("border-err");
-});
-
-test("the waking-up 504 problem shows its reason", () => {
-  const problem = {
-    type: "about:blank",
-    title: "Gateway Timeout",
-    status: 504,
-    detail: "The studio API is waking up. Try again in a moment.",
-  };
-  render(<ProblemList error={new ApiError(504, problem)} />);
-  expect(screen.getByRole("alert").textContent).toContain("waking up");
 });

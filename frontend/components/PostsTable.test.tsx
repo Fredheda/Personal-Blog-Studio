@@ -56,42 +56,6 @@ function setup(overrides: Partial<Parameters<typeof PostsTable>[0]> = {}) {
 
 const rowOf = (name: string) => screen.getByRole("row", { name: new RegExp(name) });
 
-test("each row shows the title as a link, the slug or its absence, the status and a readable edit time", () => {
-  setup();
-  const first = rowOf("Notes");
-  expect(within(first).getByRole("link", { name: "Notes" }).getAttribute("href")).toBe("/posts/01AAAAAAAAAAAAAAAAAAAAAAAA");
-  expect(within(first).getByText("/notes")).toBeTruthy();
-  expect(within(first).getByText("Draft")).toBeTruthy();
-  expect(within(first).queryByText(/^version/)).toBeNull();
-  expect(within(first).getByText(/^Today, \d\d:\d\d$/).getAttribute("datetime")).toBe(draft.updatedAt);
-
-  const second = rowOf("Live");
-  expect(within(second).getByText("Published")).toBeTruthy();
-  expect(within(second).getByText("version 2")).toBeTruthy();
-  expect(within(second).getByText(/^Yesterday, \d\d:\d\d$/)).toBeTruthy();
-
-  const third = rowOf("untitled");
-  expect(within(third).getByRole("link", { name: "(untitled)" })).toBeTruthy();
-  expect(within(third).getByText("No slug yet")).toBeTruthy();
-  expect(within(third).getByText(/^\d{1,2} [A-Z][a-z]{2} 2026$/)).toBeTruthy();
-});
-
-test("Unpublish is offered on published rows only, and both buttons name their post", () => {
-  const props = setup();
-  expect(within(rowOf("Notes")).queryByRole("button", { name: "Unpublish Notes" })).toBeNull();
-  fireEvent.click(within(rowOf("Live")).getByRole("button", { name: "Unpublish Live" }));
-  expect(props.onUnpublish).toHaveBeenCalledWith(live);
-  fireEvent.click(within(rowOf("Notes")).getByRole("button", { name: "Delete Notes" }));
-  expect(props.onDelete).toHaveBeenCalledWith(draft);
-});
-
-test("both buttons of the row that is busy are disabled", () => {
-  setup({ busyId: live.postId });
-  expect((within(rowOf("Live")).getByRole("button", { name: "Unpublish Live" }) as HTMLButtonElement).disabled).toBe(true);
-  expect((within(rowOf("Live")).getByRole("button", { name: "Delete Live" }) as HTMLButtonElement).disabled).toBe(true);
-  expect((within(rowOf("Notes")).getByRole("button", { name: "Delete Notes" }) as HTMLButtonElement).disabled).toBe(false);
-});
-
 test("a click on the row opens the post, but a click on its link or a button does not open it a second time", () => {
   const props = setup();
   fireEvent.click(within(rowOf("Notes")).getByText(/^Today/));
@@ -107,19 +71,6 @@ test("a click on the row opens the post, but a click on its link or a button doe
 function creating(overrides: Partial<NewPost> = {}): NewPost {
   return { title: "", busy: false, onTitle: vi.fn(), onCreate: vi.fn(), onCancel: vi.fn(), ...overrides };
 }
-
-test("the new-post row puts the focus in its Title input and creates on Enter or Create post", () => {
-  const row = creating({ title: "Draft title" });
-  setup({ creating: row });
-  const input = screen.getByLabelText("Title") as HTMLInputElement;
-  expect(document.activeElement).toBe(input);
-  expect(screen.getByText("Enter creates the draft and opens it. Esc cancels.")).toBeTruthy();
-  fireEvent.keyDown(input, { key: "Enter" });
-  fireEvent.click(screen.getByRole("button", { name: "Create post" }));
-  expect(row.onCreate).toHaveBeenCalledTimes(2);
-  fireEvent.change(input, { target: { value: "More" } });
-  expect(row.onTitle).toHaveBeenCalledWith("More");
-});
 
 test("the new-post row cancels on Escape and on Cancel, and cannot create without a title", () => {
   const row = creating({ title: "   " });

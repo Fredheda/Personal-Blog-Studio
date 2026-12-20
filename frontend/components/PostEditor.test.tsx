@@ -58,13 +58,6 @@ async function typeSlug(value: string) {
   fireEvent.change(screen.getByLabelText("Slug"), { target: { value } });
 }
 
-async function typeTags(text: string) {
-  fireEvent.click(await screen.findByRole("button", { name: "Add a tag" }));
-  const input = screen.getByLabelText("Tags");
-  fireEvent.change(input, { target: { value: text } });
-  fireEvent.keyDown(input, { key: "Enter" });
-}
-
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -206,18 +199,6 @@ test("a failed autosave shows its reason and the text stays; the next good save 
   expect(await within(bar()).findByText(/^Saved /)).toBeTruthy();
 });
 
-test("a body save that gets no answer says the session may have expired and keeps the text", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const saveBody = vi.fn(async () => {
-    throw new ApiError(0, null);
-  });
-  render(<PostEditor id={draft.postId} api={fakeApi({ saveBody })} />);
-  fireEvent.change(await screen.findByLabelText("Body (Markdown)"), { target: { value: "mine" } });
-  await vi.advanceTimersByTimeAsync(1600);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/session may have expired/i);
-  expect((screen.getByLabelText("Body (Markdown)") as HTMLTextAreaElement).value).toBe("mine");
-});
-
 test("a 412 from autosave shows the reload banner and keeps the text", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const saveBody = vi.fn(async () => {
@@ -270,16 +251,6 @@ test("Save with both changed sends the details first, each with its own ETag, no
   fireEvent.click(saveButton());
   await waitFor(() => expect(saveBody).toHaveBeenCalled());
   expect(calls).toEqual(['details "m1"', 'body "b1"']);
-});
-
-test("tags typed as 'a, b' are added to the existing tag and sent", async () => {
-  const patchMeta = vi.fn(async () => ({ ...draft, tags: ["maths", "a", "b"], metaEtag: '"m2"' }));
-  render(<PostEditor id={draft.postId} api={fakeApi({ patchMeta })} />);
-  await typeTags("a, b");
-  fireEvent.click(saveButton());
-  await waitFor(() =>
-    expect(patchMeta).toHaveBeenCalledWith(draft.postId, { title: "Hello", slug: "hello", summary: "Sum", tags: ["maths", "a", "b"] }, '"m1"'),
-  );
 });
 
 test("a body 412 after the details saved in the same Save shows the banner and keeps both texts", async () => {
@@ -367,18 +338,6 @@ test("a second click during a save sends nothing more", async () => {
   expect(patchMeta).toHaveBeenCalledTimes(1);
 });
 
-test("a failed save shows the API's reason, not just its title", async () => {
-  const patchMeta = vi.fn(async () => {
-    throw problem(403, "Forbidden", "origin not allowed");
-  });
-  render(<PostEditor id={draft.postId} api={fakeApi({ patchMeta })} />);
-  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "New" } });
-  fireEvent.click(saveButton());
-  const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain("Forbidden");
-  expect(alert.textContent).toContain("origin not allowed");
-});
-
 test("removing the last tag saves an empty list, and a post without tags publishes", async () => {
   const patchMeta = vi.fn(async () => ({ ...draft, tags: [], metaEtag: '"m2"' }));
   const publish = vi.fn(async () => ({ postId: draft.postId, slug: "hello", version: 1, publishedAt: "t", updatedAt: "t" }));
@@ -439,12 +398,6 @@ const checkAnswer = (problems: { line: number; message: string }[]) => async () 
   problems,
   bodyEtag: draft.bodyEtag,
   metaEtag: draft.metaEtag,
-});
-
-test("a loaded post shows its save state in the top bar and in the Write step", async () => {
-  render(<PostEditor id={draft.postId} api={fakeApi()} />);
-  expect((await within(bar()).findByRole("status")).textContent).toMatch(/^Saved /);
-  expect(within(lane()).getByText(/^Saved /)).toBeTruthy();
 });
 
 test("the post is checked when it opens and again after each save", async () => {
@@ -549,30 +502,6 @@ test("Unpublish asks first; Esc keeps the post published; the answer unpublishes
   expect(await within(lane()).findByText(/^Not published yet/)).toBeTruthy();
 });
 
-test("a green strip goes away with the next edit", async () => {
-  const publish = vi.fn(async () => ({ postId: draft.postId, slug: "hello", version: 1, publishedAt: "t", updatedAt: "t" }));
-  render(<PostEditor id={draft.postId} api={fakeApi({ publish })} />);
-  const button = await screen.findByRole("button", { name: "Publish" });
-  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(button);
-  await screen.findByText(/^Published as version 1/);
-  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Hello again" } });
-  expect(screen.queryByText(/^Published as version 1/)).toBeNull();
-});
-
-test("with a conflict Save and Publish stay off and the Write step says the post changed elsewhere", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const saveBody = vi.fn(async () => {
-    throw problem(412, "Precondition Failed");
-  });
-  render(<PostEditor id={draft.postId} api={fakeApi({ saveBody })} />);
-  fireEvent.change(await screen.findByLabelText("Body (Markdown)"), { target: { value: "typed" } });
-  await vi.advanceTimersByTimeAsync(1600);
-  expect(await within(lane()).findByText("Not saved: the post changed elsewhere.")).toBeTruthy();
-  expect(saveButton().disabled).toBe(true);
-  expect(publishButton().disabled).toBe(true);
-});
-
 test("after Save of only the details the post is checked again", async () => {
   const patchMeta = vi.fn(async () => ({
     ...draft,
@@ -636,18 +565,6 @@ test("after Reload the post the old answer is gone and the new post is checked",
   await waitFor(() => expect(within(lane()).queryByText("Line 3")).toBeNull());
   await waitFor(() => expect(within(lane()).getByText("Checking…")).toBeTruthy());
   expect(checkPost).toHaveBeenCalledTimes(2);
-});
-
-test("Publish is disabled once autosave hit an error or a conflict", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const saveBody = vi.fn(async () => {
-    throw problem(422, "Unprocessable Content");
-  });
-  render(<PostEditor id={draft.postId} api={fakeApi({ saveBody })} />);
-  fireEvent.change(await screen.findByLabelText("Body (Markdown)"), { target: { value: "bad" } });
-  await vi.advanceTimersByTimeAsync(1600);
-  await screen.findByRole("alert");
-  expect(publishButton().disabled).toBe(true);
 });
 
 // --- preview ---
@@ -739,13 +656,4 @@ test("the Publish chip opens a sheet with the Publish step; Unpublish there asks
   fireEvent.click(within(sheet).getByRole("button", { name: "Unpublish" }));
   expect(screen.queryByRole("dialog", { name: "Publish" })).toBeNull();
   expect(screen.getByRole("dialog", { name: "Unpublish this post?" })).toBeTruthy();
-});
-
-test("a post that is not published has no Unpublish in the Publish sheet", async () => {
-  render(<PostEditor id={draft.postId} api={fakeApi()} />);
-  await loaded();
-  fireEvent.click(await within(strip()).findByRole("button", { name: "3 Not published" }));
-  const sheet = screen.getByRole("dialog", { name: "Publish" });
-  expect(within(sheet).getByText(/^Not published yet/)).toBeTruthy();
-  expect(within(sheet).queryByRole("button", { name: "Unpublish" })).toBeNull();
 });

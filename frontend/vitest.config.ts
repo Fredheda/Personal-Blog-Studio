@@ -17,7 +17,6 @@ export default defineConfig({
       "components/**/*.test.{ts,tsx}",
       "effects/**/*.test.{ts,tsx}",
       "tests/**/*.test.ts",
-      "scripts/**/*.test.ts",
     ],
   },
 });

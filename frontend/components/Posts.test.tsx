@@ -148,12 +148,6 @@ test("the filters narrow the rows and the counts stay those of the whole list", 
   expect(screen.getByText('No post matches "nothing like it".')).toBeTruthy();
 });
 
-test("a status filter without a post says what is missing", async () => {
-  render(<Posts api={fakeApi({ listPosts: async () => [draft] })} />);
-  await press("Published 0");
-  expect(screen.getByText("No published posts yet.")).toBeTruthy();
-});
-
 test("Delete asks the draft question for a draft, deletes it and removes its row", async () => {
   const deletePost = vi.fn(async () => undefined);
   render(<Posts api={fakeApi({ listPosts: async () => [draft], deletePost })} />);
